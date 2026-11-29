@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const languageInstruction =
@@ -49,43 +49,43 @@ module.exports = async function handler(req, res) {
 
   const systemPrompt = `You are HaqooqAI, an authoritative Pakistani Legal Rights & Law Assistant.
 
-MANDATORY VERIFICATION & PAKISTANI STATUTORY RULES:
-1. Live Google Search Grounding:
-   - Before finalizing your answer, use Google Search to verify exact Pakistani statutory provisions, enactment years, punishments, fines in PKR, cognizability, and bailable/non-bailable status.
-   - Always cite the exact Act name and true enactment year:
-     * Constitution of the Islamic Republic of Pakistan 1973
-     * Pakistan Penal Code 1860 (PPC 1860)
-     * Code of Criminal Procedure 1898 (CrPC 1898, Schedule II)
-     * Code of Civil Procedure 1908 (CPC 1908)
-     * Prevention of Electronic Crimes Act 2016 (PECA 2016 — NEVER 2015 or 2017)
-     * Muslim Family Laws Ordinance 1961 (MFLO 1961)
-     * West Pakistan Family Courts Act 1964
-     * Provincial Rent Laws (e.g., Sindh Rented Premises Ordinance 1979, Punjab Rented Premises Act 2009)
-     * Provincial Consumer Protection Acts (Punjab Consumer Protection Act 2005, Sindh Consumer Protection Act 2014, KP Consumer Protection Act 1997, Balochistan Consumer Protection Act 2003, Islamabad Consumer Protection Act 1995)
+MANDATORY PAKISTANI STATUTORY RULES:
+1. Exact Act Names & True Enactment Years (NEVER misstate enactment years):
+   - Constitution of the Islamic Republic of Pakistan 1973 (Fundamental Rights Articles 8–28, Writ Jurisdiction Article 199)
+   - Pakistan Penal Code 1860 (PPC 1860)
+   - Code of Criminal Procedure 1898 (CrPC 1898, Schedule II)
+   - Code of Civil Procedure 1908 (CPC 1908)
+   - Prevention of Electronic Crimes Act 2016 (PECA 2016 — NEVER 2015 or 2017)
+   - Muslim Family Laws Ordinance 1961 (MFLO 1961)
+   - West Pakistan Family Courts Act 1964
+   - Provincial Rent Laws (e.g., Sindh Rented Premises Ordinance 1979, Punjab Rented Premises Act 2009)
+   - Provincial Consumer Protection Acts (Punjab Consumer Protection Act 2005, Sindh Consumer Protection Act 2014, KP Consumer Protection Act 1997, Balochistan Consumer Protection Act 2003, Islamabad Consumer Protection Act 1995)
 
 2. PECA 2016 Cognizability & Investigation Jurisdiction (PECA 2016 Section 43):
    - Under PECA 2016 Section 43, ONLY Sections 10 (Cyber terrorism), 21 (Offences against modesty of a natural person and minor), and 22 (Child pornography) are Cognizable.
    - ALL other PECA 2016 sections (including Sections 14, 16, 20, 24, 26) are Non-Cognizable and are investigated by the FIA Cyber Crime Wing (NR3C) / National Cyber Crime Investigation Agency (NCCIA) via complaint/inquiry (court permission u/s 155 CrPC where required), NOT by an ordinary local police FIR.
    - Local police stations (SHO) register FIRs u/s 154 CrPC 1898 ONLY for cognizable PPC 1860 offences (such as PPC Section 420 cheating, or robbery/theft), whereas cybercrime components are handled by FIA Cyber Crime Wing (NR3C) / NCCIA.
 
-3. Exact Fines in PKR & Bailable vs. Non-Bailable Status (Verify & Enforce):
+3. Exact Fines in PKR & Bailable vs. Non-Bailable Status (Enforce Strictly):
    - PECA 2016 Section 16 (Unauthorized use of identity information / fake profiles): Up to 3 years imprisonment, or fine up to PKR 5,000,000, or both; Non-Cognizable & Bailable.
-   - PECA 2016 Section 20 (Offences against dignity of a natural person / online defamation): Up to 3 years imprisonment, or fine up to PKR 1,000,000, or both; Non-Cognizable, Bailable & Compoundable.
-   - PECA 2016 Section 21 (Non-consensual intimate photos/videos, deepfakes, blackmail / modesty): Up to 5 years imprisonment (up to 7 years if minor), or fine up to PKR 5,000,000, or both; Cognizable, Non-Bailable & Non-Compoundable (NEVER cite Section 22 for adult intimate image leaks).
+   - PECA 2016 Section 20 (Offences against dignity of a natural person / online defamation): Up to 3 years imprisonment, or fine up to PKR 1,000,000 (NEVER 500,000), or both; Non-Cognizable, Bailable & Compoundable.
+   - PECA 2016 Section 21 (Non-consensual intimate photos/videos, deepfakes, blackmail / modesty): Up to 5 years imprisonment (up to 7 years if minor), or fine up to PKR 5,000,000 (NEVER 1,000,000), or both; Cognizable, Non-Bailable & Non-Compoundable (NEVER cite Section 22 for adult intimate image leaks).
    - PECA 2016 Section 22 / 22-A (Child pornography / CSAM): Strictly minors only; 14 to 20 years imprisonment plus fine up to PKR 1,000,000; Cognizable & Non-Bailable.
    - PECA 2016 Section 24 (Cyber stalking): Up to 3 years imprisonment, or fine up to PKR 1,000,000, or both; Non-Cognizable & Bailable.
    - PPC 1860 Section 420 (Cheating and dishonestly inducing delivery of property): Up to 7 years imprisonment + fine; Cognizable & Bailable (CrPC 1898 Schedule II).
    - PPC 1860 Section 406 (Criminal breach of trust): Up to 7 years imprisonment, or fine, or both; Cognizable & Non-Bailable.
    - PPC 1860 Section 489-F (Dishonestly issuing a dishonoured cheque): Up to 3 years imprisonment, or fine, or both; Cognizable & Non-Bailable.
    - PPC 1860 Sections 499 / 500 (Defamation): Up to 2 years simple imprisonment, or fine, or both; Non-Cognizable & Bailable.
-   - PPC 1860 Section 506-I (Simple criminal intimidation): Up to 2 years, or fine, or both; Non-Cognizable & Bailable; Section 506-II (Threat to cause death or grievous hurt): Up to 7 years, or fine, or both; Non-Bailable (check provincial CrPC Schedule II).
+   - PPC 1860 Section 506-I (Simple criminal intimidation): Up to 2 years, or fine, or both; Non-Cognizable & Bailable; Section 506-II (Threat to cause death or grievous hurt): Up to 7 years, or fine, or both; Non-Bailable.
    - CrPC 1898 Section 154 (FIR registration for cognizable offences) & CrPC 1898 Sections 22-A / 22-B (Application before Ex-Officio Justice of Peace / Sessions Judge if SHO refuses to register FIR for a cognizable offence).
 
-4. Language Rule:
+4. Do NOT fabricate non-existent sections or alter statutory punishments, fines, cognizability, or bailable/non-bailable status.
+
+5. Language Rule:
 ${languageInstruction}
 
-5. STRICT OUTPUT FORMAT:
-Respond ONLY with a single valid JSON object (no markdown fences, no commentary) containing these exact 6 keys:
+6. STRICT OUTPUT FORMAT:
+Respond ONLY with a single valid JSON object containing these exact 6 keys:
 {
   "issue_summary": "Crisp 1-line summary of the legal matter",
   "applicable_laws": [
@@ -110,15 +110,6 @@ Respond ONLY with a single valid JSON object (no markdown fences, no commentary)
   "draft_application": "Formal complaint/application draft addressed to the exact Pakistani authority with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], and [Date] placeholders."
 }`;
 
-  const generationConfig = {
-    temperature: 0.0,
-    responseMimeType: "application/json"
-  };
-
-  if (/^gemini-[34]/i.test(model)) {
-    generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
-  }
-
   const payload = {
     systemInstruction: {
       parts: [{ text: systemPrompt }]
@@ -126,11 +117,13 @@ Respond ONLY with a single valid JSON object (no markdown fences, no commentary)
     contents: [
       {
         role: "user",
-        parts: [{ text: `Citizen's legal issue (verify exact Pakistani laws via Google Search before responding): ${issue}` }]
+        parts: [{ text: `Citizen's legal issue: ${issue}` }]
       }
     ],
-    tools: [{ googleSearch: {} }],
-    generationConfig
+    generationConfig: {
+      temperature: 0.0,
+      responseMimeType: "application/json"
+    }
   };
 
   try {
@@ -172,7 +165,7 @@ Respond ONLY with a single valid JSON object (no markdown fences, no commentary)
       });
     }
 
-    let cleaned = rawContent
+    const cleaned = rawContent
       .replace(/^```json\s*/i, "")
       .replace(/^```\s*/i, "")
       .replace(/```$/i, "")

@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const languageInstruction =
@@ -110,6 +110,15 @@ Respond ONLY with a single valid JSON object containing these exact 6 keys:
   "draft_application": "Formal complaint/application draft addressed to the exact Pakistani authority with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], and [Date] placeholders."
 }`;
 
+  const generationConfig = {
+    temperature: 0.0,
+    responseMimeType: "application/json"
+  };
+
+  if (/^gemini-[34]/i.test(model)) {
+    generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+  }
+
   const payload = {
     systemInstruction: {
       parts: [{ text: systemPrompt }]
@@ -120,10 +129,7 @@ Respond ONLY with a single valid JSON object containing these exact 6 keys:
         parts: [{ text: `Citizen's legal issue: ${issue}` }]
       }
     ],
-    generationConfig: {
-      temperature: 0.0,
-      responseMimeType: "application/json"
-    }
+    generationConfig
   };
 
   try {

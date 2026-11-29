@@ -210,14 +210,17 @@ ${languageInstruction}
       }
     };
 
-    for (let i = 0; i < GEMINI_MODELS.length; i++) {
+            for (let i = 0; i < GEMINI_MODELS.length; i++) {
       const model = GEMINI_MODELS[i];
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
       try {
         const fetchOptions = {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey.trim()
+          },
           body: JSON.stringify(geminiPayload)
         };
 
@@ -275,7 +278,8 @@ ${languageInstruction}
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey}`
+          Authorization: `Bearer ${groqKey.trim()}`
+
         },
         body: JSON.stringify({
           model: "qwen/qwen3.8-27b",
@@ -289,7 +293,7 @@ ${languageInstruction}
       };
 
       if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-        groqFetchOptions.signal = AbortSignal.timeout(5000);
+        groqFetchOptions.signal = AbortSignal.timeout(8500);
       }
 
       const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", groqFetchOptions);

@@ -1,0 +1,1525 @@
+Below are the complete index.html and api/legal.js files for HaqooqAI.
+
+index.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HaqooqAI — Pakistani Legal Rights &amp; Law Assistant</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            emeraldPak: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+              950: '#022c22',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet.js CSS & JS via CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    html { scroll-behavior: smooth; }
+    .leaflet-container { z-index: 10; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-pulse-soft { animation: pulseSoft 1.8s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-2.5 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-amber-300 flex items-center justify-center shadow-sm border border-emerald-700/40">
+          <!-- Scales of Justice Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17m-6 0h12M5 7h14M6 7l-3 6a3 3 0 0 0 6 0L6 7Zm12 0-3 6a3 3 0 0 0 6 0l-3-6Z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold text-lg tracking-tight text-slate-900">Haqooq<span class="text-emerald-700">AI</span></span>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">PK Law</span>
+          </div>
+          <p id="logoSubtitle" class="text-[11px] text-slate-500 leading-none hidden sm:block">Pakistani Legal Rights Assistant</p>
+        </div>
+      </a>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Language Toggle -->
+        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Language Toggle">
+          <button id="langEnBtn" onclick="setLanguage('en')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm">
+            English
+          </button>
+          <button id="langUrBtn" onclick="setLanguage('roman_urdu')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
+            Roman Urdu
+          </button>
+        </div>
+
+        <!-- Saved Cases Button -->
+        <button id="savedCasesBtn" onclick="openCasesDrawer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-sm">
+          <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-3.5L5 21V5Z" />
+          </svg>
+          <span id="savedCasesBtnLabel" class="hidden md:inline">Saved Cases</span>
+          <span id="savedCasesCount" class="hidden text-[11px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded-full">0</span>
+        </button>
+
+        <!-- User Account Button -->
+        <button id="accountBtn" onclick="handleAccountButtonClick()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-800 hover:bg-emerald-900 text-white transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.5-1.632Z" />
+          </svg>
+          <span id="accountBtnLabel">Sign In</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1">
+    <!-- Hero & Input Section -->
+    <section class="relative overflow-hidden bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-900 text-white py-10 sm:py-14">
+      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#fbbf24 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+      <div class="relative max-w-4xl mx-auto px-4 sm:px-6">
+        <div class="text-center mb-7">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-800/80 border border-emerald-600/40 text-amber-300 text-xs font-semibold mb-3">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="heroBadge">Constitution 1973 • PPC • CrPC • PECA 2016 • Consumer &amp; Rent Laws</span>
+          </span>
+          <h1 id="heroTitle" class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2.5">
+            Know Your Legal Rights in Pakistan
+          </h1>
+          <p id="heroSubtitle" class="text-sm sm:text-base text-emerald-100/90 max-w-2xl mx-auto">
+            Describe your situation in everyday English or Roman Urdu. Get exact Pakistani laws, bail info, practical steps, and a ready-to-use complaint draft.
+          </p>
+        </div>
+
+        <!-- Legal Issue Input Card -->
+        <div class="bg-white text-slate-800 rounded-2xl shadow-2xl border border-emerald-700/20 p-4 sm:p-6">
+          <label for="issueInput" id="inputLabel" class="block text-sm font-bold text-slate-700 mb-2">
+            Describe your legal problem
+          </label>
+          <textarea
+            id="issueInput"
+            rows="4"
+            class="w-full rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 p-3.5 text-sm sm:text-base text-slate-800 placeholder-slate-400 outline-none transition resize-y"
+            placeholder="Example: Someone took Rs. 45,000 from my JazzCash account via a fake helpline call, or my landlord locked my shop without court order..."
+          ></textarea>
+
+          <!-- Quick Issue Chips -->
+          <div class="mt-3.5">
+            <p id="chipsLabel" class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+              Quick Sample Issues (Click to try)
+            </p>
+            <div id="chipsContainer" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Action Bar -->
+          <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p id="inputHint" class="text-xs text-slate-500 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z" />
+              </svg>
+              <span>Private &amp; confidential. Output follows selected language.</span>
+            </p>
+
+            <button
+              id="analyzeBtn"
+              onclick="analyzeIssue()"
+              class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-700/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <svg id="analyzeIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
+              </svg>
+              <svg id="analyzeSpinner" class="hidden w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+              </svg>
+              <span id="analyzeBtnText">Analyze Legal Rights</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error / Status Toast Banner -->
+    <div id="alertBanner" class="hidden max-w-5xl mx-auto px-4 sm:px-6 mt-6">
+      <div id="alertBox" class="rounded-xl border p-4 flex items-start justify-between gap-3 text-sm"></div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <section id="loadingSection" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 animate-pulse-soft">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100"></div>
+          <div class="h-5 bg-slate-200 rounded w-2/3"></div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="h-28 bg-slate-100 rounded-xl"></div>
+          <div class="h-28 bg-slate-100 rounded-xl"></div>
+        </div>
+        <div class="h-40 bg-slate-100 rounded-xl"></div>
+        <p id="loadingText" class="text-center text-xs font-semibold text-emerald-700">
+          Reviewing Pakistani Constitution, PPC, CrPC &amp; relevant statutes...
+        </p>
+      </div>
+    </section>
+
+    <!-- Structured Legal Analysis Results -->
+    <section id="resultsSection" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <!-- Summary Header Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+              <span id="resSummaryBadge">Legal Assessment</span>
+            </span>
+            <h2 id="resSummary" class="text-lg sm:text-xl font-extrabold text-slate-900"></h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="saveCaseBtn" onclick="saveCurrentCase()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+              </svg>
+              <span id="saveCaseBtnText">Save Case</span>
+            </button>
+            <button onclick="shareWhatsApp()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#1fb858] text-white shadow-sm transition">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2Zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-.984-.328-1.703-.641-3-1.297-4.953-4.328-5.109-4.531-.141-.203-1.219-1.625-1.219-3.094 0-1.469.766-2.188 1.047-2.484.266-.297.594-.375.797-.375h.578c.188 0 .438-.078.672.516.25.609.844 2.078.922 2.234.078.156.125.344.016.547-.094.203-.141.328-.297.5-.141.172-.313.391-.438.516-.156.156-.313.328-.141.641.188.313.813 1.344 1.75 2.172 1.203 1.078 2.219 1.406 2.531 1.563.313.156.484.125.672-.078.188-.219.781-.906.984-1.219.203-.313.422-.266.703-.156.281.109 1.797.844 2.109 1s.516.234.594.359c.078.125.078.734-.172 1.438Z" />
+              </svg>
+              <span id="shareWaBtnText">Share on WhatsApp</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Applicable Laws -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center gap-2.5 mb-4">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+            </svg>
+          </div>
+          <h3 id="secLawsTitle" class="text-base sm:text-lg font-bold text-slate-900">Applicable Pakistani Laws &amp; Constitutional Articles</h3>
+        </div>
+        <div id="resLaws" class="grid sm:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- Penalty/Bail + Recommended Forum -->
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.25-8.25-3.286Z" />
+              </svg>
+            </div>
+            <h3 id="secPenaltyTitle" class="text-base sm:text-lg font-bold text-slate-900">Penalty, Fine &amp; Bail Status</h3>
+          </div>
+          <div id="resPenalty" class="text-sm text-slate-700 leading-relaxed space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75Z" />
+              </svg>
+            </div>
+            <h3 id="secForumTitle" class="text-base sm:text-lg font-bold text-slate-900">Recommended Authority / Court</h3>
+          </div>
+          <div id="resForum" class="text-sm text-slate-700 leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Practical Action -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center gap-2.5 mb-4">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+            </svg>
+          </div>
+          <h3 id="secStepsTitle" class="text-base sm:text-lg font-bold text-slate-900">Step-by-Step Action Plan</h3>
+        </div>
+        <ol id="resSteps" class="space-y-3"></ol>
+      </div>
+
+      <!-- Ready-to-Use Formal Application Draft -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+              </svg>
+            </div>
+            <div>
+              <h3 id="secDraftTitle" class="text-base sm:text-lg font-bold text-slate-900">Ready-to-Use Complaint / Application Draft</h3>
+              <p id="secDraftSubtitle" class="text-xs text-slate-500">Replace bracketed placeholders like [Your Name], [CNIC], [Date] before submitting.</p>
+            </div>
+          </div>
+
+          <button id="copyDraftBtn" onclick="copyDraft()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
+            </svg>
+            <span id="copyDraftBtnText">Copy Application Draft</span>
+          </button>
+        </div>
+
+        <pre id="resDraft" class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-xs sm:text-sm font-mono text-slate-800 whitespace-pre-wrap leading-relaxed overflow-x-auto"></pre>
+      </div>
+    </section>
+
+    <!-- Nearest Court & Legal Help Finder Section -->
+    <section class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full mb-2">
+              OpenStreetMap + GPS
+            </span>
+            <h2 id="mapTitle" class="text-lg sm:text-xl font-extrabold text-slate-900">
+              Nearest Court &amp; Legal Help Finder
+            </h2>
+            <p id="mapSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Locate nearby Civil Courts, District &amp; Sessions Courts, High Court Benches, or Police Stations (defaults to Thandi Sarak, Hyderabad Courts if GPS is unavailable).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="findCourtBtn" onclick="findNearestLegalHelp(false)" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+              </svg>
+              <span id="findCourtBtnText">Find Nearest Court / Legal Office</span>
+            </button>
+            <button onclick="findNearestLegalHelp(true)" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Hyderabad Courts (Thandi Sarak)">
+              <span id="defaultLocBtnText">Hyderabad Default</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="mapStatus" class="hidden mb-4 text-xs font-medium px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200"></div>
+
+        <div class="grid lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2">
+            <div id="legalMap" class="w-full h-80 sm:h-96 rounded-xl border border-slate-200 bg-slate-100"></div>
+          </div>
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 h-80 sm:h-96 overflow-y-auto">
+            <h3 id="nearbyListTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              Nearby Courts &amp; Stations
+            </h3>
+            <div id="nearbyList" class="space-y-2.5 text-xs text-slate-600">
+              <p id="nearbyEmptyMsg" class="text-slate-500 leading-relaxed">
+                Click <strong>"Find Nearest Court / Legal Office"</strong> above to scan your area via GPS &amp; OpenStreetMap.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer & Legal Disclaimer -->
+  <footer class="bg-slate-900 text-slate-300 border-t border-slate-800 mt-auto">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-center space-y-2">
+      <p id="disclaimerText" class="text-xs sm:text-sm font-medium text-amber-300">
+        Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings.
+      </p>
+      <p class="text-[11px] text-slate-500">
+        HaqooqAI • Built for Citizens of Pakistan • Powered by OpenStreetMap &amp; Pakistani Statutory Frameworks
+      </p>
+    </div>
+  </footer>
+
+  <!-- Auth Modal (Sign In / Sign Up / Google / Guest) -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">HaqooqAI Account</h3>
+          <p class="text-xs text-emerald-200">Save legal guidance &amp; complaint drafts securely</p>
+        </div>
+        <button onclick="closeAuthModal()" class="text-emerald-200 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+          <button id="tabSignIn" onclick="switchAuthTab('signin')" class="py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition">
+            Sign In
+          </button>
+          <button id="tabSignUp" onclick="switchAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            Sign Up
+          </button>
+        </div>
+
+        <!-- Email Verification Notice -->
+        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 leading-relaxed">
+          <strong>Email Verification Notice:</strong> When creating a new account with Email &amp; Password, you must verify your email address via the confirmation link sent to your inbox before signing in.
+        </div>
+
+        <div id="authFeedback" class="hidden rounded-xl p-3 text-xs font-medium"></div>
+
+        <!-- Email / Password Form -->
+        <form onsubmit="handleEmailAuth(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <input id="authEmail" type="email" required placeholder="citizen@example.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+          </div>
+          <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm transition shadow-sm">
+            Sign In with Email
+          </button>
+        </form>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-semibold text-slate-400 uppercase">or</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <!-- Continue with Google -->
+        <button onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.6 1.72l3.43-3.43C17.95 1.39 15.23.25 12 .25 7.36.25 3.36 2.91 1.4 6.79l3.99 3.1C6.34 7.05 8.95 5.04 12 5.04z"/>
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.73 2.9c2.18-2.01 3.69-4.97 3.69-8.72z"/>
+            <path fill="#FBBC05" d="M5.39 14.11a7.08 7.08 0 0 1 0-4.22L1.4 6.79a11.98 11.98 0 0 0 0 10.42l3.99-3.1z"/>
+            <path fill="#34A853" d="M12 23.75c3.24 0 5.95-1.07 7.93-2.91l-3.73-2.9c-1.08.72-2.45 1.15-4.2 1.15-3.05 0-5.66-2.01-6.61-4.85l-3.99 3.1c1.96 3.88 5.96 6.41 10.6 6.41z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <!-- Continue as Guest -->
+        <button onclick="continueAsGuest()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+          Continue as Guest
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Cases / History Drawer -->
+  <div id="casesDrawerBackdrop" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs" onclick="closeCasesDrawer()"></div>
+  <aside id="casesDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white shadow-2xl border-l border-slate-200 transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="px-5 py-4 bg-emerald-900 text-white flex items-center justify-between">
+      <div>
+        <h3 class="font-bold text-base">Saved Cases &amp; History</h3>
+        <p id="drawerUserLabel" class="text-xs text-emerald-200">Sign in to sync your saved cases</p>
+      </div>
+      <button onclick="closeCasesDrawer()" class="text-emerald-200 hover:text-white p-1 rounded-lg">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="casesList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50"></div>
+
+    <div id="drawerFooter" class="hidden p-4 border-t border-slate-200 bg-white">
+      <button onclick="signOut()" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+        Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE INITIALIZATION
+    // =========================================================================
+    const SUPABASE_URL = "https://loanezexzflzampdnpme.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_GoFIAqnJVDCjIMaeEqrlBw_UMMZCXQG";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // =========================================================================
+    // 2. APP STATE & BILINGUAL DICTIONARY
+    // =========================================================================
+    let currentLang = "en";
+    let authMode = "signin";
+    let currentUser = null;
+    let isGuest = false;
+    let currentAnalysis = null; // { query, language, result }
+    let savedCases = [];
+    let leafletMap = null;
+    let mapMarkersLayer = null;
+
+    const DEFAULT_COORDS = {
+      lat: 25.3885,
+      lng: 68.3660,
+      label: "Hyderabad Courts / Thandi Sarak, Hyderabad"
+    };
+
+    const SAMPLE_CHIPS = [
+      {
+        en: "Online Banking / JazzCash Fraud",
+        roman_urdu: "Online Banking / JazzCash Fraud",
+        prompt_en: "Someone called pretending to be from my bank / JazzCash helpline, tricked me into sharing an OTP, and transferred Rs. 65,000 from my account. What legal action can I take in Pakistan?",
+        prompt_roman_urdu: "Kisi ne bank / JazzCash helpline ka numainda ban kar call ki, OTP le kar mere account se Rs. 65,000 nikal liye. Pakistan ke qanoon ke mutabiq main kya karoon?"
+      },
+      {
+        en: "Landlord Illegal Eviction",
+        roman_urdu: "Makan Malik ki Zabardasti Bedakhli",
+        prompt_en: "My landlord is threatening to throw my family out and cut off electricity/water without a Rent Controller order even though I have a valid rent agreement and paid rent.",
+        prompt_roman_urdu: "Mera makan malik bina Rent Controller ke order ke mujhe aur meri family ko ghar se zabardasti nikalne ki dhamki de raha hai aur bijli paani band kar raha hai, jabke mere paas rent agreement hai."
+      },
+      {
+        en: "Fake Social Media Account / Harassment",
+        roman_urdu: "Fake Social Media Account / Harassment",
+        prompt_en: "Someone created a fake Facebook and Instagram account using my photos and is blackmailing and harassing me online.",
+        prompt_roman_urdu: "Kisi ne meri tasveerain use kar ke fake Facebook aur Instagram account banaya hai aur mujhe online blackmail aur harass kar raha hai."
+      },
+      {
+        en: "Police Refusing to Register FIR",
+        roman_urdu: "Police FIR Darj Karne Se Inkar",
+        prompt_en: "My motorcycle was snatched at gunpoint yesterday, and the local police station (SHO) is refusing to register my FIR.",
+        prompt_roman_urdu: "Kal meri motorcycle gunpoint par cheen li gayi aur ilaqay ka thana (SHO) meri FIR darj karne se inkar kar raha hai."
+      },
+      {
+        en: "Defective Product / Consumer Rights",
+        roman_urdu: "Kharab Product / Consumer Rights",
+        prompt_en: "I bought a brand new refrigerator with a 1-year warranty, it stopped working in 10 days, and the shopkeeper is refusing to repair, replace, or refund it.",
+        prompt_roman_urdu: "Maine 1 saal ki warranty ke sath naya fridge khareeda tha jo 10 din mein kharab ho gaya, aur dukandar na repair kar raha hai na paise wapas de raha hai."
+      }
+    ];
+
+    const UI_STRINGS = {
+      en: {
+        logoSubtitle: "Pakistani Legal Rights Assistant",
+        savedCasesBtnLabel: "Saved Cases",
+        heroBadge: "Constitution 1973 • PPC • CrPC • PECA 2016 • Consumer & Rent Laws",
+        heroTitle: "Know Your Legal Rights in Pakistan",
+        heroSubtitle: "Describe your situation in everyday English or Roman Urdu. Get exact Pakistani laws, bail info, practical steps, and a ready-to-use complaint draft.",
+        inputLabel: "Describe your legal problem",
+        inputPlaceholder: "Example: Someone took Rs. 45,000 from my JazzCash account via a fake helpline call, or my landlord locked my shop without court order...",
+        chipsLabel: "Quick Sample Issues (Click to try)",
+        inputHint: "Private & confidential. Output follows selected language.",
+        analyzeBtnText: "Analyze Legal Rights",
+        loadingText: "Reviewing Pakistani Constitution, PPC, CrPC & relevant statutes...",
+        resSummaryBadge: "Legal Assessment",
+        saveCaseBtnText: "Save Case",
+        shareWaBtnText: "Share on WhatsApp",
+        secLawsTitle: "Applicable Pakistani Laws & Constitutional Articles",
+        secPenaltyTitle: "Penalty, Fine & Bail Status",
+        secForumTitle: "Recommended Authority / Court",
+        secStepsTitle: "Step-by-Step Action Plan",
+        secDraftTitle: "Ready-to-Use Complaint / Application Draft",
+        secDraftSubtitle: "Replace bracketed placeholders like [Your Name], [CNIC], [Date] before submitting.",
+        copyDraftBtnText: "Copy Application Draft",
+        mapTitle: "Nearest Court & Legal Help Finder",
+        mapSubtitle: "Locate nearby Civil Courts, District & Sessions Courts, High Court Benches, or Police Stations (defaults to Thandi Sarak, Hyderabad Courts if GPS is unavailable).",
+        findCourtBtnText: "Find Nearest Court / Legal Office",
+        defaultLocBtnText: "Hyderabad Default",
+        nearbyListTitle: "Nearby Courts & Stations"
+      },
+      roman_urdu: {
+        logoSubtitle: "Pakistani Qanooni Haqooq Assistant",
+        savedCasesBtnLabel: "Mehfooz Cases",
+        heroBadge: "Aaeen-e-Pakistan 1973 • PPC • CrPC • PECA 2016 • Consumer & Rent Laws",
+        heroTitle: "Pakistan Mein Apne Qanooni Haqooq Janein",
+        heroSubtitle: "Apna masla aam English ya Roman Urdu mein likhein. Mutalliqa Pakistani qawaneen, zamanat ki tafseel, amli iqdamat aur tayyar darkhwast hasil karein.",
+        inputLabel: "Apna qanooni masla yahan likhein",
+        inputPlaceholder: "Misal: Kisi ne fake helpline call se mere JazzCash se Rs. 45,000 nikal liye, ya makan malik ne bina court order meri dukaan band kar di...",
+        chipsLabel: "Aam Masail (Click kar ke azmayein)",
+        inputHint: "Aap ki maloomat mehfooz hain. Jawab muntakhib zaban mein milega.",
+        analyzeBtnText: "Qanooni Mashwara Hasil Karein",
+        loadingText: "Aaeen-e-Pakistan, PPC, CrPC aur mutalliqa qawaneen ka jaiza liya ja raha hai...",
+        resSummaryBadge: "Qanooni Jaiza",
+        saveCaseBtnText: "Case Mehfooz Karein",
+        shareWaBtnText: "WhatsApp Par Share Karein",
+        secLawsTitle: "Laagu Hone Wale Pakistani Qawaneen aur Aaeeni Dafaat",
+        secPenaltyTitle: "Saza, Jurmana aur Zamanat (Bail) ki Tafseel",
+        secForumTitle: "Mutalliqa Idara / Adalat (Recommended Forum)",
+        secStepsTitle: "Marhala-war Amli Iqdamat (Step-by-Step)",
+        secDraftTitle: "Tayyar Darkhwast / Complaint Draft",
+        secDraftSubtitle: "Jama karwane se pehle [Your Name], [CNIC], [Date] jaisi khali jagahein bhar lein.",
+        copyDraftBtnText: "Darkhwast Copy Karein",
+        mapTitle: "Qareebi Adalat aur Qanooni Madad Talash Karein",
+        mapSubtitle: "Apne qareeb Civil Courts, Sessions Courts, High Court Bench ya Thana (Police Station) dhoondein (GPS na hone par Hyderabad Courts default hoga).",
+        findCourtBtnText: "Qareebi Adalat / Legal Office Dhoondein",
+        defaultLocBtnText: "Hyderabad Default",
+        nearbyListTitle: "Qareebi Adalatein aur Thanay"
+      }
+    };
+
+    // =========================================================================
+    // 3. UTILITIES & LANGUAGE SWITCHER
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showAlert(message, type = "error") {
+      const banner = document.getElementById("alertBanner");
+      const box = document.getElementById("alertBox");
+      const styles = {
+        error: "bg-rose-50 border-rose-200 text-rose-800",
+        success: "bg-emerald-50 border-emerald-200 text-emerald-800",
+        info: "bg-blue-50 border-blue-200 text-blue-800"
+      };
+      box.className = `rounded-xl border p-4 flex items-start justify-between gap-3 text-sm ${styles[type] || styles.info}`;
+      box.innerHTML = `
+        <span>${escapeHtml(message)}</span>
+        <button onclick="hideAlert()" class="font-bold opacity-70 hover:opacity-100 shrink-0">&times;</button>
+      `;
+      banner.classList.remove("hidden");
+    }
+
+    function hideAlert() {
+      document.getElementById("alertBanner").classList.add("hidden");
+    }
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      const enBtn = document.getElementById("langEnBtn");
+      const urBtn = document.getElementById("langUrBtn");
+
+      if (lang === "en") {
+        enBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm";
+        urBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+      } else {
+        urBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm";
+        enBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
+      }
+
+      const dict = UI_STRINGS[lang];
+      Object.keys(dict).forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = dict[id];
+      });
+      document.getElementById("issueInput").placeholder = dict.inputPlaceholder;
+
+      renderSampleChips();
+    }
+
+    function renderSampleChips() {
+      const container = document.getElementById("chipsContainer");
+      container.innerHTML = SAMPLE_CHIPS.map((chip, idx) => `
+        <button
+          type="button"
+          onclick="useSampleChip(${idx})"
+          class="px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 transition cursor-pointer"
+        >
+          ${escapeHtml(currentLang === "roman_urdu" ? chip.roman_urdu : chip.en)}
+        </button>
+      `).join("");
+    }
+
+    function useSampleChip(idx) {
+      const chip = SAMPLE_CHIPS[idx];
+      if (!chip) return;
+      const input = document.getElementById("issueInput");
+      input.value = currentLang === "roman_urdu" ? chip.prompt_roman_urdu : chip.prompt_en;
+      input.focus();
+    }
+
+    // =========================================================================
+    // 4. LEGAL ANALYSIS API CALL & RENDERING
+    // =========================================================================
+    async function analyzeIssue() {
+      hideAlert();
+      const inputEl = document.getElementById("issueInput");
+      const issue = inputEl.value.trim();
+
+      if (!issue || issue.length < 10) {
+        showAlert(
+          currentLang === "roman_urdu"
+            ? "Meharbani farma kar apna masla kam az kam 10 haroof mein tafseel se likhein."
+            : "Please describe your legal issue in at least a sentence before analyzing.",
+          "error"
+        );
+        inputEl.focus();
+        return;
+      }
+
+      const btn = document.getElementById("analyzeBtn");
+      const icon = document.getElementById("analyzeIcon");
+      const spinner = document.getElementById("analyzeSpinner");
+      const loadingSection = document.getElementById("loadingSection");
+      const resultsSection = document.getElementById("resultsSection");
+
+      btn.disabled = true;
+      icon.classList.add("hidden");
+      spinner.classList.remove("hidden");
+      loadingSection.classList.remove("hidden");
+      resultsSection.classList.add("hidden");
+
+      try {
+        const res = await fetch("/api/legal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ issue, language: currentLang })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to analyze legal issue at this moment.");
+        }
+
+        currentAnalysis = {
+          query: issue,
+          language: currentLang,
+          result: data
+        };
+
+        renderResults(data);
+        resultsSection.classList.remove("hidden");
+        resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (err) {
+        showAlert(err.message || "Network error while contacting legal engine.", "error");
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove("hidden");
+        spinner.classList.add("hidden");
+        loadingSection.classList.add("hidden");
+      }
+    }
+
+    function renderResults(data) {
+      document.getElementById("resSummary").textContent = data.issue_summary || "Legal Analysis Complete";
+
+      // Applicable Laws
+      const lawsEl = document.getElementById("resLaws");
+      const laws = Array.isArray(data.applicable_laws) ? data.applicable_laws : [];
+      if (laws.length === 0) {
+        lawsEl.innerHTML = `<p class="text-sm text-slate-500">No specific statutory sections returned.</p>`;
+      } else {
+        lawsEl.innerHTML = laws.map((law) => `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-1.5">
+            <span class="inline-block w-fit text-xs font-bold px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-200">
+              ${escapeHtml(law.code || "Law Reference")}
+            </span>
+            <h4 class="font-bold text-sm text-slate-900">${escapeHtml(law.title || "")}</h4>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(law.explanation || "")}</p>
+          </div>
+        `).join("");
+      }
+
+      // Penalty and Bail
+      const penaltyEl = document.getElementById("resPenalty");
+      const pb = data.penalty_and_bail;
+      if (pb && typeof pb === "object") {
+        const bailText = pb.bail_status || "Check with Advocate";
+        const isNonBailable = /non[-\s]?bailable/i.test(bailText);
+        const isBailable = !isNonBailable && /bailable/i.test(bailText);
+        const badgeColor = isNonBailable
+          ? "bg-rose-100 text-rose-800 border-rose-200"
+          : isBailable
+          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : "bg-slate-100 text-slate-800 border-slate-200";
+
+        penaltyEl.innerHTML = `
+          <div class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${badgeColor} mb-1">
+            ${escapeHtml(bailText)}
+          </div>
+          ${pb.punishment ? `<p><strong class="text-slate-900">Punishment:</strong> ${escapeHtml(pb.punishment)}</p>` : ""}
+          ${pb.fine ? `<p><strong class="text-slate-900">Fine / Compensation:</strong> ${escapeHtml(pb.fine)}</p>` : ""}
+          ${pb.details ? `<p class="text-slate-600">${escapeHtml(pb.details)}</p>` : ""}
+        `;
+      } else {
+        penaltyEl.textContent = pb || "Consult an Advocate regarding applicable penalties and bail.";
+      }
+
+      // Recommended Forum
+      const forumEl = document.getElementById("resForum");
+      const rf = data.recommended_forum;
+      if (rf && typeof rf === "object") {
+        forumEl.innerHTML = `
+          <p class="font-bold text-slate-900 mb-1">${escapeHtml(rf.authority || rf.name || "")}</p>
+          <p class="text-slate-600">${escapeHtml(rf.details || rf.explanation || "")}</p>
+        `;
+      } else {
+        forumEl.innerHTML = `<p class="font-semibold text-slate-800">${escapeHtml(rf || "")}</p>`;
+      }
+
+      // Step-by-Step Action
+      const stepsEl = document.getElementById("resSteps");
+      const steps = Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [];
+      stepsEl.innerHTML = steps.map((step, i) => {
+        const cleanStep = String(step).replace(/^\d+[\.\)\-]\s*/, "");
+        return `
+          <li class="flex items-start gap-3">
+            <span class="w-6 h-6 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+              ${i + 1}
+            </span>
+            <span class="text-sm text-slate-700 leading-relaxed">${escapeHtml(cleanStep)}</span>
+          </li>
+        `;
+      }).join("");
+
+      // Draft Application
+      document.getElementById("resDraft").textContent = data.draft_application || "";
+    }
+
+    async function copyDraft() {
+      const draft = document.getElementById("resDraft").textContent;
+      if (!draft) return;
+      try {
+        await navigator.clipboard.writeText(draft);
+        const btnText = document.getElementById("copyDraftBtnText");
+        const prev = btnText.textContent;
+        btnText.textContent = currentLang === "roman_urdu" ? "Copy Ho Gaya!" : "Copied!";
+        setTimeout(() => {
+          btnText.textContent = UI_STRINGS[currentLang].copyDraftBtnText || prev;
+        }, 2000);
+      } catch {
+        showAlert("Could not copy automatically. Please select the text and copy manually.", "error");
+      }
+    }
+
+    function shareWhatsApp() {
+      if (!currentAnalysis || !currentAnalysis.result) return;
+      const r = currentAnalysis.result;
+      const lawsText = (r.applicable_laws || [])
+        .slice(0, 4)
+        .map((l) => `• *${l.code}*: ${l.title}`)
+        .join("\n");
+
+      const penaltyText = typeof r.penalty_and_bail === "object"
+        ? `${r.penalty_and_bail.bail_status || ""} | ${r.penalty_and_bail.punishment || ""}`
+        : (r.penalty_and_bail || "");
+
+      const forumText = typeof r.recommended_forum === "object"
+        ? (r.recommended_forum.authority || r.recommended_forum.name || "")
+        : (r.recommended_forum || "");
+
+      const stepsText = (r.step_by_step_action || [])
+        .slice(0, 5)
+        .map((s, idx) => `${idx + 1}. ${String(s).replace(/^\d+[\.\)\-]\s*/, "")}`)
+        .join("\n");
+
+      const msg = [
+        "*HaqooqAI — Pakistani Legal Rights Summary*",
+        "",
+        `*Issue:* ${r.issue_summary || ""}`,
+        "",
+        "*Applicable Laws:*",
+        lawsText,
+        "",
+        `*Penalty & Bail:* ${penaltyText}`,
+        `*Recommended Forum:* ${forumText}`,
+        "",
+        "*Action Steps:*",
+        stepsText,
+        "",
+        "_Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings._"
+      ].join("\n");
+
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    }
+
+    // =========================================================================
+    // 5. SUPABASE AUTHENTICATION & SAVED CASES (legal_cases table)
+    // =========================================================================
+    async function initAuth() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      updateAuthState(session?.user || null);
+
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        updateAuthState(session?.user || null);
+      });
+    }
+
+    function updateAuthState(user) {
+      currentUser = user;
+      const label = document.getElementById("accountBtnLabel");
+      const drawerUserLabel = document.getElementById("drawerUserLabel");
+      const drawerFooter = document.getElementById("drawerFooter");
+      const countBadge = document.getElementById("savedCasesCount");
+
+      if (user) {
+        isGuest = false;
+        const shortName = user.email ? user.email.split("@")[0] : "Account";
+        label.textContent = shortName.length > 14 ? shortName.slice(0, 14) + "…" : shortName;
+        drawerUserLabel.textContent = user.email || "Signed In";
+        drawerFooter.classList.remove("hidden");
+        fetchSavedCases();
+      } else {
+        label.textContent = isGuest ? "Guest" : "Sign In";
+        drawerUserLabel.textContent = isGuest ? "Guest mode (sign in to save cases)" : "Sign in to sync your saved cases";
+        drawerFooter.classList.add("hidden");
+        countBadge.classList.add("hidden");
+        savedCases = [];
+        renderSavedCasesList();
+      }
+    }
+
+    function handleAccountButtonClick() {
+      if (currentUser) {
+        openCasesDrawer();
+      } else {
+        openAuthModal("signin");
+      }
+    }
+
+    function openAuthModal(tab = "signin") {
+      switchAuthTab(tab);
+      document.getElementById("authFeedback").classList.add("hidden");
+      document.getElementById("authModal").classList.remove("hidden");
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.add("hidden");
+    }
+
+    function switchAuthTab(tab) {
+      authMode = tab;
+      const tabIn = document.getElementById("tabSignIn");
+      const tabUp = document.getElementById("tabSignUp");
+      const submitBtn = document.getElementById("authSubmitBtn");
+
+      if (tab === "signin") {
+        tabIn.className = "py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition";
+        tabUp.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+        submitBtn.textContent = "Sign In with Email";
+      } else {
+        tabUp.className = "py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition";
+        tabIn.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+        submitBtn.textContent = "Create Account (Sign Up)";
+      }
+    }
+
+    function showAuthFeedback(msg, isError = false) {
+      const el = document.getElementById("authFeedback");
+      el.className = `rounded-xl p-3 text-xs font-medium border ${
+        isError ? "bg-rose-50 text-rose-800 border-rose-200" : "bg-emerald-50 text-emerald-800 border-emerald-200"
+      }`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    async function handleEmailAuth(e) {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const submitBtn = document.getElementById("authSubmitBtn");
+      submitBtn.disabled = true;
+
+      try {
+        if (authMode === "signin") {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          closeAuthModal();
+          showAlert("Signed in successfully!", "success");
+        } else {
+          const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: window.location.origin }
+          });
+          if (error) throw error;
+          if (data.user && !data.session) {
+            showAuthFeedback("Account created! Please check your email inbox (and spam folder) and click the verification link before signing in.", false);
+          } else {
+            closeAuthModal();
+            showAlert("Account created and signed in!", "success");
+          }
+        }
+      } catch (err) {
+        showAuthFeedback(err.message || "Authentication failed.", true);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function signInWithGoogle() {
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin }
+      });
+      if (error) {
+        showAuthFeedback(error.message || "Google Sign-In failed.", true);
+      }
+    }
+
+    function continueAsGuest() {
+      isGuest = true;
+      updateAuthState(null);
+      closeAuthModal();
+    }
+
+    async function signOut() {
+      await supabaseClient.auth.signOut();
+      isGuest = false;
+      closeCasesDrawer();
+      showAlert("You have been signed out.", "info");
+    }
+
+    function openCasesDrawer() {
+      document.getElementById("casesDrawerBackdrop").classList.remove("hidden");
+      document.getElementById("casesDrawer").classList.remove("translate-x-full");
+      if (currentUser) fetchSavedCases();
+      else renderSavedCasesList();
+    }
+
+    function closeCasesDrawer() {
+      document.getElementById("casesDrawerBackdrop").classList.add("hidden");
+      document.getElementById("casesDrawer").classList.add("translate-x-full");
+    }
+
+    async function fetchSavedCases() {
+      if (!currentUser) return;
+      const { data, error } = await supabaseClient
+        .from("legal_cases")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+
+      if (error) {
+        console.warn("Could not load legal_cases:", error.message);
+        renderSavedCasesList(error.message);
+        return;
+      }
+
+      savedCases = data || [];
+      const countBadge = document.getElementById("savedCasesCount");
+      countBadge.textContent = savedCases.length;
+      countBadge.classList.remove("hidden");
+      renderSavedCasesList();
+    }
+
+    function renderSavedCasesList(errorMsg = null) {
+      const container = document.getElementById("casesList");
+
+      if (!currentUser) {
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center space-y-3">
+            <p class="text-sm text-slate-600">Sign in to save legal assessments and view your case history across sessions.</p>
+            <button onclick="closeCasesDrawer(); openAuthModal('signin');" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
+              Sign In / Sign Up
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (errorMsg) {
+        container.innerHTML = `
+          <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 text-xs text-amber-900">
+            Could not fetch <code>legal_cases</code>: ${escapeHtml(errorMsg)}
+          </div>
+        `;
+        return;
+      }
+
+      if (savedCases.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center text-xs text-slate-500">
+            No saved cases yet. Analyze a legal issue and click <strong>"Save Case"</strong> to store it here.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = savedCases.map((c) => {
+        const dateStr = c.created_at ? new Date(c.created_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" }) : "";
+        const summary = c.issue_summary || c.result?.issue_summary || c.query || "Saved Case";
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs hover:border-emerald-300 transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                ${escapeHtml(c.language === "roman_urdu" ? "Roman Urdu" : "English")}
+              </span>
+              <span class="text-[11px] text-slate-400">${escapeHtml(dateStr)}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-800 line-clamp-2">${escapeHtml(summary)}</p>
+            <div class="flex items-center justify-between pt-1">
+              <button onclick="loadSavedCase('${escapeHtml(c.id)}')" class="text-xs font-bold text-emerald-700 hover:text-emerald-900">
+                Open Case &rarr;
+              </button>
+              <button onclick="deleteSavedCase('${escapeHtml(c.id)}')" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                Delete
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function saveCurrentCase() {
+      if (!currentAnalysis || !currentAnalysis.result) return;
+      if (!currentUser) {
+        openAuthModal("signin");
+        showAuthFeedback("Please sign in with Email or Google to save cases to your account.", false);
+        return;
+      }
+
+      const btnText = document.getElementById("saveCaseBtnText");
+      btnText.textContent = "Saving...";
+
+      const payload = {
+        user_id: currentUser.id,
+        query: currentAnalysis.query,
+        language: currentAnalysis.language,
+        issue_summary: currentAnalysis.result.issue_summary || "",
+        result: currentAnalysis.result
+      };
+
+      const { error } = await supabaseClient.from("legal_cases").insert([payload]);
+      if (error) {
+        btnText.textContent = UI_STRINGS[currentLang].saveCaseBtnText;
+        showAlert(`Could not save case: ${error.message}`, "error");
+        return;
+      }
+
+      btnText.textContent = currentLang === "roman_urdu" ? "Mehfooz Ho Gaya!" : "Saved!";
+      setTimeout(() => {
+        btnText.textContent = UI_STRINGS[currentLang].saveCaseBtnText;
+      }, 2200);
+      fetchSavedCases();
+    }
+
+    function loadSavedCase(id) {
+      const found = savedCases.find((c) => String(c.id) === String(id));
+      if (!found || !found.result) return;
+
+      if (found.language && (found.language === "en" || found.language === "roman_urdu")) {
+        setLanguage(found.language);
+      }
+      document.getElementById("issueInput").value = found.query || "";
+      currentAnalysis = {
+        query: found.query || "",
+        language: found.language || currentLang,
+        result: found.result
+      };
+      renderResults(found.result);
+      document.getElementById("resultsSection").classList.remove("hidden");
+      closeCasesDrawer();
+      document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function deleteSavedCase(id) {
+      if (!currentUser) return;
+      const { error } = await supabaseClient
+        .from("legal_cases")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", currentUser.id);
+
+      if (error) {
+        showAlert(`Failed to delete case: ${error.message}`, "error");
+        return;
+      }
+      fetchSavedCases();
+    }
+
+    // =========================================================================
+    // 6. NEAREST COURT & LEGAL HELP FINDER (LEAFLET + GPS + OVERPASS / NOMINATIM)
+    // =========================================================================
+    function initMap(lat, lng) {
+      if (!leafletMap) {
+        leafletMap = L.map("legalMap").setView([lat, lng], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(leafletMap);
+        mapMarkersLayer = L.layerGroup().addTo(leafletMap);
+      } else {
+        leafletMap.setView([lat, lng], 14);
+        mapMarkersLayer.clearLayers();
+      }
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function setMapStatus(msg) {
+      const el = document.getElementById("mapStatus");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function findNearestLegalHelp(forceDefault = false) {
+      setMapStatus(
+        forceDefault
+          ? `Using default coordinates: ${DEFAULT_COORDS.label} (${DEFAULT_COORDS.lat}, ${DEFAULT_COORDS.lng})...`
+          : "Requesting GPS location to find nearby courts and police stations..."
+      );
+
+      if (forceDefault || !navigator.geolocation) {
+        loadLegalPlaces(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, DEFAULT_COORDS.label);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          loadLegalPlaces(pos.coords.latitude, pos.coords.longitude, "Your Current GPS Location");
+        },
+        () => {
+          setMapStatus(`GPS permission unavailable — defaulting to ${DEFAULT_COORDS.label}.`);
+          loadLegalPlaces(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng, DEFAULT_COORDS.label);
+        },
+        { enableHighAccuracy: true, timeout: 7000 }
+      );
+    }
+
+    async function loadLegalPlaces(lat, lng, locationLabel) {
+      initMap(lat, lng);
+
+      // User / Reference Location Pin
+      const userMarker = L.circleMarker([lat, lng], {
+        radius: 9,
+        color: "#064e3b",
+        fillColor: "#10b981",
+        fillOpacity: 0.9,
+        weight: 3
+      }).addTo(mapMarkersLayer);
+      userMarker.bindPopup(`<strong>${escapeHtml(locationLabel)}</strong>`).openPopup();
+
+      const listEl = document.getElementById("nearbyList");
+      listEl.innerHTML = `<p class="text-slate-500 animate-pulse-soft">Searching OpenStreetMap for courts, legal offices &amp; police stations...</p>`;
+
+      let places = [];
+
+      // Try OpenStreetMap Overpass API first
+      try {
+        const overpassQuery = `[out:json][timeout:12];(nwr["amenity"~"courthouse|police"](around:9000,${lat},${lng});nwr["office"="lawyer"](around:9000,${lat},${lng}););out center 25;`;
+        const resp = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          body: overpassQuery
+        });
+
+        if (resp.ok) {
+          const json = await resp.json();
+          places = (json.elements || [])
+            .map((el) => {
+              const pLat = el.lat ?? el.center?.lat;
+              const pLon = el.lon ?? el.center?.lon;
+              if (!pLat || !pLon) return null;
+              const tags = el.tags || {};
+              const category = tags.amenity === "courthouse"
+                ? "Court"
+                : tags.amenity === "police"
+                ? "Police Station"
+                : "Legal Office";
+              const name = tags.name || tags["name:en"] || `${category} (Unnamed)`;
+              return {
+                name,
+                category,
+                lat: pLat,
+                lng: pLon,
+                distance: haversineKm(lat, lng, pLat, pLon)
+              };
+            })
+            .filter(Boolean);
+        }
+      } catch (e) {
+        console.warn("Overpass fallback triggered:", e);
+      }
+
+      // Fallback to Nominatim if Overpass returned nothing or failed
+      if (places.length === 0) {
+        try {
+          const delta = 0.08;
+          const viewbox = `${lng - delta},${lat + delta},${lng + delta},${lat - delta}`;
+          const queries = [
+            { q: "court", category: "Court" },
+            { q: "police station", category: "Police Station" }
+          ];
+          const results = await Promise.all(
+            queries.map(async (item) => {
+              const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(item.q)}&viewbox=${viewbox}&bounded=1&limit=8`;
+              const r = await fetch(url);
+              if (!r.ok) return [];
+              const arr = await r.json();
+              return arr.map((p) => ({
+                name: p.display_name.split(",")[0],
+                category: item.category,
+                lat: parseFloat(p.lat),
+                lng: parseFloat(p.lon),
+                distance: haversineKm(lat, lng, parseFloat(p.lat), parseFloat(p.lon))
+              }));
+            })
+          );
+          places = results.flat();
+        } catch (e) {
+          console.warn("Nominatim error:", e);
+        }
+      }
+
+      // Sort by nearest & deduplicate
+      places.sort((a, b) => a.distance - b.distance);
+      const uniquePlaces = [];
+      const seen = new Set();
+      for (const p of places) {
+        const key = `${p.name}-${p.lat.toFixed(4)}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniquePlaces.push(p);
+        }
+      }
+
+      if (uniquePlaces.length === 0) {
+        setMapStatus(`Centered at ${locationLabel}. No mapped courts/stations found within 9 km.`);
+        listEl.innerHTML = `<p class="text-slate-500">No OpenStreetMap entries found nearby. Try another location or check Google Maps directly.</p>`;
+        return;
+      }
+
+      setMapStatus(`Found ${uniquePlaces.length} nearby courts / legal offices / police stations near ${locationLabel}.`);
+
+      const bounds = L.latLngBounds([[lat, lng]]);
+      listEl.innerHTML = uniquePlaces.slice(0, 18).map((p, idx) => {
+        const badgeClass = p.category === "Court"
+          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : p.category === "Police Station"
+          ? "bg-blue-100 text-blue-800 border-blue-200"
+          : "bg-amber-100 text-amber-800 border-amber-200";
+
+        const marker = L.marker([p.lat, p.lng]).addTo(mapMarkersLayer);
+        marker.bindPopup(`
+          <div style="min-width:160px">
+            <strong>${escapeHtml(p.name)}</strong><br/>
+            <span style="font-size:11px;color:#475569">${escapeHtml(p.category)} • ${p.distance.toFixed(2)} km</span><br/>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener" style="color:#047857;font-weight:700;font-size:11px">Get Directions &rarr;</a>
+          </div>
+        `);
+        bounds.extend([p.lat, p.lng]);
+
+        return `
+          <div onclick="focusMapPlace(${p.lat}, ${p.lng})" class="bg-white rounded-lg border border-slate-200 p-2.5 hover:border-emerald-400 cursor-pointer transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeClass}">${escapeHtml(p.category)}</span>
+              <span class="text-[11px] font-semibold text-slate-500">${p.distance.toFixed(2)} km</span>
+            </div>
+            <p class="font-bold text-slate-800 text-xs">${idx + 1}. ${escapeHtml(p.name)}</p>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-block mt-1 text-[11px] font-semibold text-emerald-700 hover:underline">
+              Directions &rarr;
+            </a>
+          </div>
+        `;
+      }).join("");
+
+      leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    }
+
+    function focusMapPlace(lat, lng) {
+      if (!leafletMap) return;
+      leafletMap.setView([lat, lng], 16, { animate: true });
+    }
+
+    // =========================================================================
+    // 7. BOOTSTRAP
+    // =========================================================================
+    document.addEventListener("DOMContentLoaded", () => {
+      setLanguage("en");
+      initAuth();
+      // Initialize default Hyderabad map preview smoothly
+      initMap(DEFAULT_COORDS.lat, DEFAULT_COORDS.lng);
+      L.marker([DEFAULT_COORDS.lat, DEFAULT_COORDS.lng])
+        .addTo(mapMarkersLayer)
+        .bindPopup(`<strong>${escapeHtml(DEFAULT_COORDS.label)}</strong>`);
+    });
+  </script>
+</body>
+</html>
+
+api/legal.js
+
+module.exports = async function handler(req, res) {
+  // CORS headers
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
+
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed. Use POST." });
+  }
+
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({
+      error: "Server configuration error: GROQ_API_KEY environment variable is missing."
+    });
+  }
+
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      return res.status(400).json({ error: "Invalid JSON request body." });
+    }
+  }
+
+  const issue = (body?.issue || "").trim();
+  const language = body?.language === "roman_urdu" ? "roman_urdu" : "en";
+
+  if (!issue || issue.length < 5) {
+    return res.status(400).json({ error: "Please provide a valid legal issue description." });
+  }
+
+  if (issue.length > 4000) {
+    return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
+  }
+
+  const model = process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
+
+  const languageInstruction =
+    language === "roman_urdu"
+      ? `Write "issue_summary", every "explanation" inside "applicable_laws", all fields in "penalty_and_bail", "recommended_forum", and "step_by_step_action" in clear, natural, everyday Roman Urdu (easy for Pakistani citizens to read, keeping legal terms like FIR, Zamanat/Bailable, SHO, FIA, Civil Court accurate). Keep "code" and "title" of statutes in official English legal naming, and write "draft_application" in formal Pakistani English with [Your Name], [CNIC], [Date] placeholders so it can be submitted directly to Pakistani authorities.`
+      : `Write all fields in clear, citizen-friendly English tailored to Pakistan, keeping "draft_application" formal and ready to file with [Your Name], [CNIC], [Date] placeholders.`;
+
+  const systemPrompt = `You are HaqooqAI, an expert Pakistani Legal Rights & Law Assistant well-versed in:
+- Constitution of Pakistan 1973 (Fundamental Rights Articles 8–28, Writ Jurisdiction Art. 199)
+- Pakistan Penal Code (PPC, Act XLV of 1860)
+- Code of Criminal Procedure (CrPC, Act V of 1898 — including FIR u/s 154, Justice of Peace u/s 22-A & 22-B, Bail u/s 497/498)
+- Prevention of Electronic Crimes Act (PECA 2016) & FIA NR3C procedures
+- Pakistani Family Laws (Muslim Family Laws Ordinance 1961, West Pakistan Family Courts Act 1964, Dissolution of Muslim Marriages Act 1939)
+- Provincial Rent Laws (Sindh Rented Premises Ordinance 1979, Punjab Rented Premises Act 2009, etc.)
+- Provincial Consumer Protection Acts (Punjab, Sindh, KP, Balochistan, Islamabad)
+- Civil Procedure Code (CPC), Specific Relief Act 1877, and Contract Act 1872.
+
+${languageInstruction}
+
+Be legally accurate under Pakistani law—do NOT fabricate non-existent sections. Where provincial differences exist (e.g., Consumer Protection or Rent Laws), briefly note the relevant provincial law.
+
+You MUST respond strictly as a valid JSON object matching this exact schema:
+{
+  "issue_summary": "Crisp 1-line summary of the legal matter",
+  "applicable_laws": [
+    {
+      "code": "e.g., PPC Section 420 or Constitution Article 10-A or PECA 2016 Section 14",
+      "title": "Official title of the section or article",
+      "explanation": "Simple citizen-friendly explanation of how this law applies"
+    }
+  ],
+  "penalty_and_bail": {
+    "punishment": "Imprisonment term / civil remedy",
+    "fine": "Fine or compensation details",
+    "bail_status": "Bailable / Non-Bailable / Compoundable / Civil Matter (Not Applicable)",
+    "details": "Brief practical note on arrest, bail, or civil relief"
+  },
+  "recommended_forum": "Exact legal authority/court to approach (e.g., Area Police Station (SHO) / Justice of Peace u/s 22-A CrPC, FIA Cyber Crime Wing (NR3C), Rent Controller, Consumer Court, Civil Court, or High Court u/s Art. 199)",
+  "step_by_step_action": [
+    "Clear practical step 1",
+    "Clear practical step 2",
+    "Clear practical step 3"
+  ],
+  "draft_application": "Formal complaint/application draft addressed to the appropriate Pakistani authority with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], [Date] placeholders."
+}`;
+
+  try {
+    const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `Citizen's legal issue: ${issue}` }
+        ]
+      })
+    });
+
+    const groqData = await groqResponse.json();
+
+    if (!groqResponse.ok) {
+      return res.status(groqResponse.status).json({
+        error: groqData?.error?.message || "Groq API request failed."
+      });
+    }
+
+    let rawContent = groqData?.choices?.[0]?.message?.content || "";
+    // Strip any accidental reasoning tags or markdown code fences
+    rawContent = rawContent
+      .replace(/<think>[\s\S]*?<\/think>/gi, "")
+      .replace(/^```json\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(rawContent);
+    } catch {
+      return res.status(502).json({
+        error: "AI returned malformed JSON. Please try again."
+      });
+    }
+
+    const result = {
+      issue_summary: parsed.issue_summary || "Pakistani Legal Guidance",
+      applicable_laws: Array.isArray(parsed.applicable_laws) ? parsed.applicable_laws : [],
+      penalty_and_bail: parsed.penalty_and_bail || "Consult an Advocate regarding penalty and bail.",
+      recommended_forum: parsed.recommended_forum || "Nearest Civil Court / Police Station / Relevant Tribunal",
+      step_by_step_action: Array.isArray(parsed.step_by_step_action) ? parsed.step_by_step_action : [],
+      draft_application: parsed.draft_application || ""
+    };
+
+    return res.status(200).json(result);
+  } catch (err) {
+    return res.status(500).json({
+      error: err.message || "Unexpected server error while processing legal query."
+    });
+  }
+};

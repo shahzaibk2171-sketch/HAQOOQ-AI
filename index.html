@@ -3,164 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="description" content="HaqooqAI — Pakistani Legal Rights, Law Assistant & Official Application Generator" />
   <title>HaqooqAI — Pakistani Legal Rights &amp; Law Assistant</title>
-  <link rel="icon" type="image/png" href="./logo.png?v=1" />
-  <link rel="shortcut icon" type="image/png" href="./logo.png?v=1" />
-  <link rel="apple-touch-icon" href="./logo.png?v=1" />
 
-  <!-- Google Fonts -->
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Leaflet.js CSS & JS via CDN -->
+  <!-- Leaflet Map CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <!-- Supabase JS v2 via CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-  <style>
-    html { scroll-behavior: smooth; }
-    .leaflet-container { z-index: 10; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-    .custom-pin-icon { background: transparent; border: none; }
-    @keyframes pulseSoft {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.55; }
-    }
-    .animate-pulse-soft { animation: pulseSoft 1.8s ease-in-out infinite; }
-  </style>
+  <!-- App Styles -->
+  <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+<body>
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <!-- Logo -->
-      <a href="#" class="flex items-center gap-2.5 shrink-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-amber-300 flex items-center justify-center shadow-sm border border-emerald-700/40">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+  <header class="navbar no-print">
+    <div class="container navbar-inner">
+      <a href="#" class="brand">
+        <img src="./logo.png" alt="HaqooqAI Logo" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+        <span class="brand-fallback" style="display:none;" aria-hidden="true">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17m-6 0h12M5 7h14M6 7l-3 6a3 3 0 0 0 6 0L6 7Zm12 0-3 6a3 3 0 0 0 6 0l-3-6Z" />
           </svg>
-        </div>
+        </span>
         <div>
-          <div class="flex items-center gap-1.5">
-            <span class="font-extrabold text-lg tracking-tight text-slate-900">Haqooq<span class="text-emerald-700">AI</span></span>
-            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">PK Law</span>
-          </div>
-          <p id="logoSubtitle" class="text-[11px] text-slate-500 leading-none hidden sm:block">Pakistani Legal Rights Assistant</p>
+          <div class="brand-title">Haqooq<span>AI</span> <span class="brand-tag">PK LAW</span></div>
+          <p id="logoSubtitle" class="brand-sub">Pakistani Legal Rights Assistant</p>
         </div>
       </a>
 
-      <!-- Right Controls -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Language Toggle -->
-        <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="Language Toggle">
-          <button type="button" id="langEnBtn" onclick="setLanguage('en')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm">
-            English
-          </button>
-          <button type="button" id="langUrBtn" onclick="setLanguage('roman_urdu')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900">
-            Roman Urdu
-          </button>
+      <nav class="nav-actions" aria-label="Primary Controls">
+        <div class="lang-toggle" role="group" aria-label="Language Toggle">
+          <button type="button" id="langEnBtn" class="lang-btn active" onclick="setLanguage('en')">English</button>
+          <button type="button" id="langUrBtn" class="lang-btn" onclick="setLanguage('roman_urdu')">Roman Urdu</button>
         </div>
 
-        <!-- Saved Cases Button -->
-        <button type="button" id="savedCasesBtn" onclick="openCasesDrawer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-sm">
-          <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-3.5L5 21V5Z" />
+        <button type="button" id="helplinesBtn" class="btn btn-outline-danger" onclick="openModal('helplinesModal')">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
           </svg>
-          <span id="savedCasesBtnLabel" class="hidden md:inline">Saved Cases</span>
-          <span id="savedCasesCount" class="hidden text-[11px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full">0</span>
+          <span id="helplinesBtnLabel">Helplines</span>
         </button>
 
-        <!-- User Account Button -->
-        <button type="button" id="accountBtn" onclick="handleAccountButtonClick()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-800 hover:bg-emerald-900 text-white transition shadow-sm">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.5-1.632Z" />
+        <button type="button" id="getAppBtn" class="btn btn-primary" onclick="openModal('getAppModal')">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
-          <span id="accountBtnLabel">Sign In</span>
+          <span id="getAppBtnLabel">Get App</span>
         </button>
-      </div>
+      </nav>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="flex-1">
-    <!-- Hero & Input Section -->
-    <section class="relative overflow-hidden bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-900 text-white py-10 sm:py-14">
-      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#fbbf24 1px, transparent 1px); background-size: 24px 24px;"></div>
-
-      <div class="relative max-w-4xl mx-auto px-4 sm:px-6">
-        <div class="text-center mb-7">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-800/80 border border-emerald-600/40 text-amber-300 text-xs font-semibold mb-3">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="heroBadge">Constitution 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Consumer &amp; Rent Laws</span>
-          </span>
-          <h1 id="heroTitle" class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2.5">
-            Know Your Legal Rights in Pakistan
-          </h1>
-          <p id="heroSubtitle" class="text-sm sm:text-base text-emerald-100/90 max-w-2xl mx-auto">
-            Describe your situation in everyday English or Roman Urdu. Get exact Pakistani laws, bail info, practical steps, and a ready-to-use complaint draft.
-          </p>
+  <main class="main-content">
+    <!-- Hero & Legal Issue Analyzer -->
+    <section class="hero-section no-print">
+      <div class="container hero-container">
+        <div class="hero-header">
+          <span id="heroBadge" class="gold-pill">Constitution 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Rent &amp; Labour Laws</span>
+          <h1 id="heroTitle">Know Your Legal Rights in Pakistan</h1>
+          <p id="heroSubtitle">Describe any legal problem in English or Roman Urdu. Receive exact Pakistani laws, constitutional protections, step-by-step action, and an official A4 application PDF.</p>
         </div>
 
-        <!-- Legal Issue Input Card -->
-        <div class="bg-white text-slate-800 rounded-2xl shadow-2xl border border-emerald-700/20 p-4 sm:p-6">
-          <label for="issueInput" id="inputLabel" class="block text-sm font-bold text-slate-700 mb-2">
-            Describe your legal problem
-          </label>
+        <div class="card analyzer-card">
+          <label for="issueInput" id="inputLabel" class="field-label">Describe your legal problem</label>
           <textarea
             id="issueInput"
             rows="4"
-            class="w-full rounded-xl border border-slate-300 bg-slate-50/60 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 p-3.5 text-sm sm:text-base text-slate-800 placeholder-slate-400 outline-none transition resize-y"
-            placeholder="Example: Someone took Rs. 45,000 from my JazzCash account via a fake helpline call, or my landlord locked my shop without court order..."
+            class="textarea-input"
+            placeholder="Example: Police is refusing to register my FIR, or someone scammed Rs. 50,000 from my JazzCash account..."
           ></textarea>
 
-          <!-- Quick Issue Chips -->
-          <div class="mt-3.5">
-            <p id="chipsLabel" class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-              Quick Sample Issues (Click to try)
-            </p>
-            <div id="chipsContainer" class="flex flex-wrap gap-2"></div>
+          <div class="chips-block">
+            <span id="chipsLabel" class="chips-label">Quick Scenarios (Tap to try)</span>
+            <div id="chipsContainer" class="chips-list"></div>
           </div>
 
-          <!-- Action Bar -->
-          <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p id="inputHint" class="text-xs text-slate-500 flex items-center gap-1.5">
-              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <div class="analyzer-footer">
+            <p class="privacy-note">
+              <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z" />
               </svg>
-              <span id="inputHintText">Private &amp; confidential. Output follows selected language.</span>
+              <span id="inputHintText">Confidential guidance under verified Pakistani statutes.</span>
             </p>
-
-            <button
-              type="button"
-              id="analyzeBtn"
-              onclick="analyzeIssue()"
-              class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-700/20 transition disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <svg id="analyzeIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />
+            <button type="button" id="analyzeBtn" class="btn btn-primary btn-lg" onclick="analyzeIssue()">
+              <svg id="analyzeIcon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
               </svg>
-              <svg id="analyzeSpinner" class="hidden w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-              </svg>
+              <span id="analyzeSpinner" class="spinner hidden"></span>
               <span id="analyzeBtnText">Analyze Legal Rights</span>
             </button>
           </div>
@@ -168,1603 +106,303 @@
       </div>
     </section>
 
-    <!-- Error / Status Toast Banner -->
-    <div id="alertBanner" class="hidden max-w-5xl mx-auto px-4 sm:px-6 mt-6">
-      <div id="alertBox" class="rounded-xl border p-4 flex items-start justify-between gap-3 text-sm"></div>
+    <!-- Alert Banner -->
+    <div id="alertBanner" class="container hidden no-print">
+      <div id="alertBox" class="alert-box"></div>
     </div>
 
     <!-- Loading Skeleton -->
-    <section id="loadingSection" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 animate-pulse-soft">
-        <div class="flex items-center gap-3">
-          <div class="w-8 h-8 rounded-lg bg-emerald-100"></div>
-          <div class="h-5 bg-slate-200 rounded w-2/3"></div>
+    <section id="loadingSection" class="container hidden no-print">
+      <div class="card skeleton-card">
+        <div class="skeleton-line w-60"></div>
+        <div class="skeleton-grid">
+          <div class="skeleton-box"></div>
+          <div class="skeleton-box"></div>
         </div>
-        <div class="grid sm:grid-cols-2 gap-4">
-          <div class="h-28 bg-slate-100 rounded-xl"></div>
-          <div class="h-28 bg-slate-100 rounded-xl"></div>
-        </div>
-        <div class="h-40 bg-slate-100 rounded-xl"></div>
-        <p id="loadingText" class="text-center text-xs font-semibold text-emerald-700">
-          Reviewing Pakistani Constitution, PPC 1860, CrPC 1898, PECA 2016 &amp; relevant statutes...
-        </p>
+        <div class="skeleton-box tall"></div>
+        <p id="loadingText" class="loading-caption">Verifying Pakistani Constitution 1973, PPC 1860, CrPC 1898 &amp; PECA 2016...</p>
       </div>
     </section>
 
-    <!-- Structured Legal Analysis Results -->
-    <section id="resultsSection" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <!-- Summary Header Card -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div class="space-y-1.5">
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-              <span id="resSummaryBadge">Legal Assessment</span>
-            </span>
-            <h2 id="resSummary" class="text-lg sm:text-xl font-extrabold text-slate-900"></h2>
+    <!-- Structured Legal Guidance Results -->
+    <section id="resultsSection" class="container results-section hidden">
+      <!-- Summary Banner -->
+      <div class="card summary-card no-print">
+        <div class="summary-top">
+          <div>
+            <span id="resSummaryBadge" class="emerald-badge">Legal Assessment</span>
+            <h2 id="resSummary" class="summary-title"></h2>
           </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" id="saveCaseBtn" onclick="saveCurrentCase()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
-              </svg>
-              <span id="saveCaseBtnText">Save Case</span>
-            </button>
-            <button type="button" onclick="shareWhatsApp()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#1fb858] text-white shadow-sm transition">
-              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2Zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-.984-.328-1.703-.641-3-1.297-4.953-4.328-5.109-4.531-.141-.203-1.219-1.625-1.219-3.094 0-1.469.766-2.188 1.047-2.484.266-.297.594-.375.797-.375h.578c.188 0 .438-.078.672.516.25.609.844 2.078.922 2.234.078.156.125.344.016.547-.094.203-.141.328-.297.5-.141.172-.313.391-.438.516-.156.156-.313.328-.141.641.188.313.813 1.344 1.75 2.172 1.203 1.078 2.219 1.406 2.531 1.563.313.156.484.125.672-.078.188-.219.781-.906.984-1.219.203-.313.422-.266.703-.156.281.109 1.797.844 2.109 1s.516.234.594.359c.078.125.078.734-.172 1.438Z" />
-              </svg>
-              <span id="shareWaBtnText">Share on WhatsApp</span>
-            </button>
-          </div>
+          <button type="button" class="btn btn-whatsapp" onclick="shareWhatsApp()">
+            <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2Zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-.984-.328-1.703-.641-3-1.297-4.953-4.328-5.109-4.531-.141-.203-1.219-1.625-1.219-3.094 0-1.469.766-2.188 1.047-2.484.266-.297.594-.375.797-.375h.578c.188 0 .438-.078.672.516.25.609.844 2.078.922 2.234.078.156.125.344.016.547-.094.203-.141.328-.297.5-.141.172-.313.391-.438.516-.156.156-.313.328-.141.641.188.313.813 1.344 1.75 2.172 1.203 1.078 2.219 1.406 2.531 1.563.313.156.484.125.672-.078.188-.219.781-.906.984-1.219.203-.313.422-.266.703-.156.281.109 1.797.844 2.109 1s.516.234.594.359c.078.125.078.734-.172 1.438Z" />
+            </svg>
+            <span id="shareWaBtnText">Share on WhatsApp</span>
+          </button>
         </div>
       </div>
 
       <!-- Applicable Laws -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div class="flex items-center gap-2.5 mb-4">
-          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
-            </svg>
-          </div>
-          <h3 id="secLawsTitle" class="text-base sm:text-lg font-bold text-slate-900">Applicable Pakistani Laws &amp; Constitutional Articles</h3>
+      <div class="card no-print">
+        <div class="card-heading">
+          <span class="icon-badge emerald">§</span>
+          <h3 id="secLawsTitle">Applicable Pakistani Laws</h3>
         </div>
-        <div id="resLaws" class="grid sm:grid-cols-2 gap-3.5"></div>
+        <div id="resLaws" class="laws-grid"></div>
       </div>
 
-      <!-- Penalty/Bail + Recommended Forum -->
-      <div class="grid md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-          <div class="flex items-center gap-2.5 mb-3">
-            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.25-8.25-3.286Z" />
-              </svg>
-            </div>
-            <h3 id="secPenaltyTitle" class="text-base sm:text-lg font-bold text-slate-900">Penalty, Fine &amp; Bail Status</h3>
+      <!-- Constitutional Rights + Penalty & Forum Grid -->
+      <div class="two-col-grid no-print">
+        <div class="card">
+          <div class="card-heading">
+            <span class="icon-badge gold">★</span>
+            <h3 id="secRightsTitle">Your Constitutional Rights</h3>
           </div>
-          <div id="resPenalty" class="text-sm text-slate-700 leading-relaxed space-y-2"></div>
+          <div id="resRights" class="rights-list"></div>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-          <div class="flex items-center gap-2.5 mb-3">
-            <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75Z" />
-              </svg>
+        <div class="stack-col">
+          <div class="card">
+            <div class="card-heading">
+              <span class="icon-badge emerald">⚖</span>
+              <h3 id="secPenaltyTitle">Penalty, Fine &amp; Bail Status</h3>
             </div>
-            <h3 id="secForumTitle" class="text-base sm:text-lg font-bold text-slate-900">Recommended Authority / Court</h3>
+            <div id="resPenalty" class="detail-body"></div>
           </div>
-          <div id="resForum" class="text-sm text-slate-700 leading-relaxed"></div>
+
+          <div class="card">
+            <div class="card-heading">
+              <span class="icon-badge slate">🏛</span>
+              <h3 id="secForumTitle">Nearest Relevant Authority / Forum</h3>
+            </div>
+            <div id="resForum" class="detail-body"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Step-by-Step Practical Action -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div class="flex items-center gap-2.5 mb-4">
-          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
-            </svg>
-          </div>
-          <h3 id="secStepsTitle" class="text-base sm:text-lg font-bold text-slate-900">Step-by-Step Action Plan</h3>
+      <!-- Step-by-Step Action Plan -->
+      <div class="card no-print">
+        <div class="card-heading">
+          <span class="icon-badge emerald">✓</span>
+          <h3 id="secStepsTitle">Step-by-Step Action Plan</h3>
         </div>
-        <ol id="resSteps" class="space-y-3"></ol>
+        <ol id="resSteps" class="steps-list"></ol>
       </div>
 
-      <!-- Ready-to-Use Formal Application Draft -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-              </svg>
-            </div>
-            <div>
-              <h3 id="secDraftTitle" class="text-base sm:text-lg font-bold text-slate-900">Ready-to-Use Complaint / Application Draft</h3>
-              <p id="secDraftSubtitle" class="text-xs text-slate-500">Replace bracketed placeholders like [Your Name], [CNIC], [Date] before submitting.</p>
-            </div>
+      <!-- 1-Click Official Legal Application A4 PDF Generator & Print -->
+      <div class="card application-builder-card">
+        <div class="builder-header no-print">
+          <div>
+            <h3 id="secDraftTitle">Official Legal Application A4 Generator</h3>
+            <p id="secDraftSubtitle">Fill in your details below to personalize the formal court/police/FIA application, then download as an A4 PDF or print.</p>
           </div>
-
-          <button type="button" id="copyDraftBtn" onclick="copyDraft()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
-            </svg>
-            <span id="copyDraftBtnText">Copy Application Draft</span>
-          </button>
+          <div class="builder-actions">
+            <button type="button" class="btn btn-secondary" onclick="copyDraft()">
+              <span id="copyDraftBtnText">Copy Draft</span>
+            </button>
+            <button type="button" id="downloadPdfBtn" class="btn btn-primary" onclick="downloadOfficialPDF()">
+              <span id="downloadPdfBtnText">Download Official PDF</span>
+            </button>
+            <button type="button" class="btn btn-dark" onclick="window.print()">
+              <span id="printAppBtnText">Print Application</span>
+            </button>
+          </div>
         </div>
 
-        <pre id="resDraft" class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 text-xs sm:text-sm font-mono text-slate-800 whitespace-pre-wrap leading-relaxed overflow-x-auto"></pre>
+        <!-- Personalization Inputs -->
+        <div class="applicant-form no-print">
+          <div class="form-field">
+            <label for="applicantName" id="lblAppName">Applicant Name</label>
+            <input id="applicantName" type="text" placeholder="e.g. Muhammad Ahmed" oninput="updateApplicationPreview()" />
+          </div>
+          <div class="form-field">
+            <label for="applicantCnic" id="lblAppCnic">CNIC Number</label>
+            <input id="applicantCnic" type="text" placeholder="e.g. 41304-1234567-1" oninput="updateApplicationPreview()" />
+          </div>
+          <div class="form-field">
+            <label for="applicantPhone" id="lblAppPhone">Phone Number</label>
+            <input id="applicantPhone" type="text" placeholder="e.g. 0300-1234567" oninput="updateApplicationPreview()" />
+          </div>
+          <div class="form-field">
+            <label for="applicantCity" id="lblAppCity">City / Court</label>
+            <input id="applicantCity" type="text" placeholder="e.g. Hyderabad / Sessions Court" oninput="updateApplicationPreview()" />
+          </div>
+          <div class="form-field">
+            <label for="applicantDate" id="lblAppDate">Date</label>
+            <input id="applicantDate" type="date" oninput="updateApplicationPreview()" />
+          </div>
+        </div>
+
+        <!-- Crisp A4 Paper Preview -->
+        <div class="a4-preview-wrapper">
+          <div id="applicationPaper" class="a4-paper">
+            <div class="a4-header">
+              <div class="a4-emblem">FORMAL LEGAL APPLICATION — ISLAMIC REPUBLIC OF PAKISTAN</div>
+              <div class="a4-meta-row">
+                <span><strong>Place:</strong> <span id="paperApplicantCity">[City / Court]</span></span>
+                <span><strong>Date:</strong> <span id="paperDate"></span></span>
+              </div>
+            </div>
+            <div id="paperBody" class="a4-body" contenteditable="true" spellcheck="false"></div>
+            <div class="a4-signature">
+              <p><strong>Submitted by:</strong></p>
+              <p id="paperApplicantName">[Your Name]</p>
+              <p><strong>CNIC:</strong> <span id="paperApplicantCnic">[CNIC]</span></p>
+              <p><strong>Contact:</strong> <span id="paperApplicantPhone">[Phone]</span></p>
+              <p class="a4-sig-line">Signature / Thumb Impression: ________________________</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- All-Pakistan Nearest Court & Legal Help Finder Section -->
-    <section class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- Interactive Pakistan Courts, FIA & Police Map -->
+    <section class="container map-section no-print">
+      <div class="card">
+        <div class="map-top">
           <div>
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full mb-2">
-              All-Pakistan GPS + OpenStreetMap + Verified Courts Directory
-            </span>
-            <h2 id="mapTitle" class="text-lg sm:text-xl font-extrabold text-slate-900">
-              Nearest Court &amp; Legal Help Finder (All Pakistan)
-            </h2>
-            <p id="mapSubtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Find Supreme Court &amp; High Courts, Judicial Complexes, Bar Councils, FIA Cyber Crime (NCCIA/NR3C) Offices, Legal Offices, and Police Stations anywhere in Pakistan.
-            </p>
+            <span class="gold-badge">All-Pakistan OpenStreetMap + Verified Directory</span>
+            <h2 id="mapTitle">Nearest Authority, Court, FIA / NCCIA &amp; Police Station</h2>
+            <p id="mapSubtitle">Locate High Courts, District Courts, Bar Offices, FIA Cyber Crime Wings, and Police Stations across Pakistan.</p>
           </div>
-
-          <button type="button" id="findCourtBtn" onclick="findNearestByGPS()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm transition shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-            </svg>
-            <span id="findCourtBtnText">Find Nearest Court / Legal Office (GPS)</span>
+          <button type="button" id="findCourtBtn" class="btn btn-primary" onclick="findNearestByGPS(false)">
+            <span id="findCourtBtnText">Use My GPS Location</span>
           </button>
         </div>
 
-        <!-- Select City / Search Location in Pakistan Bar -->
-        <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <label for="citySelect" id="citySearchBarLabel" class="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Select City / Search Location in Pakistan
-            </label>
-            <div class="flex flex-1 md:max-w-md items-center gap-2">
-              <select id="citySelect" onchange="jumpToCity(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-emerald-600 outline-none">
-                <option value="all">All Pakistan</option>
-                <option value="hyderabad">Hyderabad</option>
-                <option value="karachi">Karachi</option>
-                <option value="lahore">Lahore</option>
-                <option value="islamabad">Islamabad</option>
-                <option value="rawalpindi">Rawalpindi</option>
-                <option value="peshawar">Peshawar</option>
-                <option value="quetta">Quetta</option>
-                <option value="multan">Multan</option>
-                <option value="faisalabad">Faisalabad</option>
-                <option value="sukkur">Sukkur</option>
-              </select>
-              <form onsubmit="searchPakistanLocation(event)" class="flex flex-1 items-center gap-1.5">
-                <input
-                  id="locationSearchInput"
-                  type="text"
-                  placeholder="Search city, tehsil, or area (e.g. Abbottabad, Sialkot, Larkana)..."
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 outline-none"
-                />
-                <button type="submit" id="locationSearchBtn" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0">
-                  Search
-                </button>
-              </form>
-            </div>
+        <div class="map-controls">
+          <div class="city-search-row">
+            <select id="citySelect" class="select-input" onchange="jumpToCity(this.value)" aria-label="Select Pakistani City">
+              <option value="all">All Pakistan</option>
+              <option value="islamabad">Islamabad</option>
+              <option value="lahore">Lahore</option>
+              <option value="karachi">Karachi</option>
+              <option value="hyderabad">Hyderabad</option>
+              <option value="rawalpindi">Rawalpindi</option>
+              <option value="peshawar">Peshawar</option>
+              <option value="quetta">Quetta</option>
+              <option value="multan">Multan</option>
+              <option value="faisalabad">Faisalabad</option>
+              <option value="sukkur">Sukkur</option>
+            </select>
+            <form class="search-form" onsubmit="searchPakistanLocation(event)">
+              <input id="locationSearchInput" type="text" class="text-input" placeholder="Search any city or area in Pakistan..." />
+              <button type="submit" id="locationSearchBtn" class="btn btn-dark">Search</button>
+            </form>
           </div>
-
-          <!-- Quick City Buttons -->
-          <div id="cityQuickButtons" class="flex flex-wrap gap-1.5"></div>
+          <div id="cityQuickButtons" class="quick-cities"></div>
         </div>
 
-        <!-- Category Filter Pills -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Legal Facility Category Filter">
-            <button type="button" id="filterAllBtn" onclick="setMapCategoryFilter('all')" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-900 text-white shadow-sm">
-              All Locations
-            </button>
-            <button type="button" id="filterCourtBtn" onclick="setMapCategoryFilter('court')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-              <span>Courts &amp; Tribunals</span>
-            </button>
-            <button type="button" id="filterLegalBtn" onclick="setMapCategoryFilter('legal')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-              <span>FIA / Legal Aid &amp; Bar Offices</span>
-            </button>
-            <button type="button" id="filterPoliceBtn" onclick="setMapCategoryFilter('police')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100">
-              <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-              <span>Police Stations</span>
-            </button>
+        <div class="filter-bar">
+          <div class="filter-pills">
+            <button type="button" id="filterAllBtn" class="filter-pill active" onclick="setMapCategoryFilter('all')">All Locations</button>
+            <button type="button" id="filterCourtBtn" class="filter-pill" onclick="setMapCategoryFilter('court')">Courts &amp; Tribunals</button>
+            <button type="button" id="filterLegalBtn" class="filter-pill" onclick="setMapCategoryFilter('legal')">FIA / NCCIA &amp; Bar</button>
+            <button type="button" id="filterPoliceBtn" class="filter-pill" onclick="setMapCategoryFilter('police')">Police Stations</button>
           </div>
-          <span id="visiblePinsCount" class="text-xs font-semibold text-slate-500"></span>
+          <span id="visiblePinsCount" class="pins-count"></span>
         </div>
 
-        <div id="mapStatus" class="hidden text-xs font-medium px-3.5 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200"></div>
+        <div id="mapStatus" class="map-status hidden"></div>
 
-        <div class="grid lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2">
-            <div id="legalMap" class="w-full h-80 sm:h-[430px] rounded-xl border border-slate-200 bg-slate-100"></div>
-          </div>
-          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 h-80 sm:h-[430px] overflow-y-auto">
-            <h3 id="nearbyListTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-              Courts, Legal Offices &amp; Stations
-            </h3>
-            <div id="nearbyList" class="space-y-2.5 text-xs text-slate-600"></div>
+        <div class="map-layout">
+          <div id="legalMap" class="leaflet-box"></div>
+          <div class="nearby-panel">
+            <h3 id="nearbyListTitle" class="nearby-heading">Nearby Authorities &amp; Courts</h3>
+            <div id="nearbyList" class="nearby-list"></div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Footer & Legal Disclaimer -->
-  <footer class="bg-slate-900 text-slate-300 border-t border-slate-800 mt-auto">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 text-center space-y-2">
-      <p id="disclaimerText" class="text-xs sm:text-sm font-medium text-amber-300">
-        Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings.
-      </p>
-      <p class="text-[11px] text-slate-500">
-        HaqooqAI • Built for Citizens of Pakistan • Powered by OpenStreetMap &amp; Pakistani Statutory Frameworks
-      </p>
+  <!-- Footer -->
+  <footer class="footer no-print">
+    <div class="container footer-inner">
+      <p id="disclaimerText" class="disclaimer">Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings.</p>
+      <p class="copyright">HaqooqAI • Flagship Pakistani Legal-Tech PWA • OpenStreetMap &amp; Pakistani Statutory Framework</p>
     </div>
   </footer>
 
-  <!-- Auth Modal (Sign In / Sign Up / Google / Guest) -->
-  <div id="authModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
-      <div class="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between">
+  <!-- Emergency Legal Helplines Modal -->
+  <div id="helplinesModal" class="modal-overlay hidden no-print" onclick="backdropClose(event, 'helplinesModal')">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helplinesModalTitle">
+      <div class="modal-header">
         <div>
-          <h3 class="font-bold text-lg">HaqooqAI Account</h3>
-          <p class="text-xs text-emerald-200">Save legal guidance &amp; complaint drafts securely</p>
+          <h3 id="helplinesModalTitle">Emergency Legal Helplines (Pakistan)</h3>
+          <p class="modal-sub">Tap any toll-free or official helpline to call immediately</p>
         </div>
-        <button type="button" onclick="closeAuthModal()" class="text-emerald-200 hover:text-white p-1 rounded-lg">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
-        </button>
+        <button type="button" class="modal-close" onclick="closeModal('helplinesModal')" aria-label="Close">&times;</button>
       </div>
-
-      <div class="p-6 space-y-4">
-        <!-- Tabs -->
-        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
-          <button type="button" id="tabSignIn" onclick="switchAuthTab('signin')" class="py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition">
-            Sign In
-          </button>
-          <button type="button" id="tabSignUp" onclick="switchAuthTab('signup')" class="py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
-            Sign Up
-          </button>
-        </div>
-
-        <!-- Email Verification Notice -->
-        <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 leading-relaxed">
-          <strong>Email Verification Notice:</strong> When creating a new account with Email &amp; Password, please check your email inbox (and spam folder) to verify your email address before signing in.
-        </div>
-
-        <div id="authFeedback" class="hidden rounded-xl p-3 text-xs font-medium"></div>
-
-        <!-- Email / Password Form -->
-        <form onsubmit="handleEmailAuth(event)" class="space-y-3">
+      <div class="modal-body helplines-grid">
+        <a href="tel:15" class="helpline-tile">
+          <span class="helpline-num">15</span>
           <div>
-            <label for="authEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-            <input id="authEmail" type="email" required placeholder="citizen@example.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+            <strong>Police Emergency</strong>
+            <span>Crime reporting, theft, immediate threat &amp; FIR assistance</span>
           </div>
+        </a>
+        <a href="tel:1991" class="helpline-tile">
+          <span class="helpline-num">1991</span>
           <div>
-            <label for="authPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-            <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+            <strong>FIA Cyber Crime / NCCIA</strong>
+            <span>PECA 2016 online fraud, hacking, blackmail &amp; harassment</span>
           </div>
-          <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm transition shadow-sm">
-            Sign In with Email
-          </button>
-        </form>
-
-        <div class="relative flex py-1 items-center">
-          <div class="flex-grow border-t border-slate-200"></div>
-          <span class="flex-shrink mx-3 text-[11px] font-semibold text-slate-400 uppercase">or</span>
-          <div class="flex-grow border-t border-slate-200"></div>
-        </div>
-
-        <!-- Continue with Google -->
-        <button type="button" onclick="signInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2.5 transition">
-          <svg class="w-4 h-4" viewBox="0 0 24 24">
-            <path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.6 1.72l3.43-3.43C17.95 1.39 15.23.25 12 .25 7.36.25 3.36 2.91 1.4 6.79l3.99 3.1C6.34 7.05 8.95 5.04 12 5.04z"/>
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.73 2.9c2.18-2.01 3.69-4.97 3.69-8.72z"/>
-            <path fill="#FBBC05" d="M5.39 14.11a7.08 7.08 0 0 1 0-4.22L1.4 6.79a11.98 11.98 0 0 0 0 10.42l3.99-3.1z"/>
-            <path fill="#34A853" d="M12 23.75c3.24 0 5.95-1.07 7.93-2.91l-3.73-2.9c-1.08.72-2.45 1.15-4.2 1.15-3.05 0-5.66-2.01-6.61-4.85l-3.99 3.1c1.96 3.88 5.96 6.41 10.6 6.41z"/>
-          </svg>
-          Continue with Google
-        </button>
-
-        <!-- Continue as Guest -->
-        <button type="button" onclick="continueAsGuest()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
-          Continue as Guest
-        </button>
+        </a>
+        <a href="tel:1099" class="helpline-tile">
+          <span class="helpline-num">1099</span>
+          <div>
+            <strong>Human Rights Helpline</strong>
+            <span>Ministry of Human Rights — legal aid &amp; rights violations</span>
+          </div>
+        </a>
+        <a href="tel:1122" class="helpline-tile">
+          <span class="helpline-num">1122</span>
+          <div>
+            <strong>Rescue 1122</strong>
+            <span>Medical, fire &amp; life-saving emergency response</span>
+          </div>
+        </a>
       </div>
     </div>
   </div>
 
-  <!-- Saved Cases / History Drawer -->
-  <div id="casesDrawerBackdrop" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" onclick="closeCasesDrawer()"></div>
-  <aside id="casesDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white shadow-2xl border-l border-slate-200 transform translate-x-full transition-transform duration-300 flex flex-col">
-    <div class="px-5 py-4 bg-emerald-900 text-white flex items-center justify-between">
-      <div>
-        <h3 class="font-bold text-base">Saved Cases &amp; History</h3>
-        <p id="drawerUserLabel" class="text-xs text-emerald-200">Sign in to sync your saved cases</p>
+  <!-- Get App Modal (PWA Install + APK Download) -->
+  <div id="getAppModal" class="modal-overlay hidden no-print" onclick="backdropClose(event, 'getAppModal')">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="getAppModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 id="getAppModalTitle">Get HaqooqAI Mobile App</h3>
+          <p class="modal-sub">Install instantly on Android, iOS, or Desktop</p>
+        </div>
+        <button type="button" class="modal-close" onclick="closeModal('getAppModal')" aria-label="Close">&times;</button>
       </div>
-      <button type="button" onclick="closeCasesDrawer()" class="text-emerald-200 hover:text-white p-1 rounded-lg">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-
-    <div id="casesList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50"></div>
-
-    <div id="drawerFooter" class="hidden p-4 border-t border-slate-200 bg-white">
-      <button type="button" onclick="signOut()" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
-        Sign Out
-      </button>
-    </div>
-  </aside>
-
-  <script>
-    // =========================================================================
-    // 1. SUPABASE INITIALIZATION
-    // =========================================================================
-    const SUPABASE_URL = "https://loanezexzflzampdnpme.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_GoFIAqnJVDCjIMaeEqrlBw_UMMZCXQG";
-
-    let supabaseClient = null;
-    try {
-      if (window.supabase && typeof window.supabase.createClient === "function") {
-        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      }
-    } catch (initErr) {
-      console.error("Supabase initialization error:", initErr);
-    }
-
-    // =========================================================================
-    // 2. APP STATE & BILINGUAL DICTIONARY
-    // =========================================================================
-    let currentLang = "en";
-    let authMode = "signin";
-    let currentUser = null;
-    let isGuest = false;
-    let currentAnalysis = null;
-    let savedCases = [];
-
-    // Interactive All-Pakistan Map State
-    let leafletMap = null;
-    let mapMarkersLayer = null;
-    let mapRefCoords = null; // { lat, lng, label } or null when viewing All Pakistan
-    let activeCityKey = "all";
-    let activeCategoryFilter = "all"; // 'all' | 'court' | 'legal' | 'police'
-    let allLoadedPlaces = [];
-    let markerRefsById = {};
-
-    const PAKISTAN_OVERVIEW = {
-      lat: 30.3753,
-      lng: 69.3451,
-      zoom: 5,
-      label: "All Pakistan"
-    };
-
-    const PAKISTAN_CITIES = {
-      all: { name: "All Pakistan", lat: 30.3753, lng: 69.3451, zoom: 5 },
-      hyderabad: { name: "Hyderabad", lat: 25.3885, lng: 68.3660, zoom: 13 },
-      karachi: { name: "Karachi", lat: 24.8607, lng: 67.0011, zoom: 12 },
-      lahore: { name: "Lahore", lat: 31.5640, lng: 74.3146, zoom: 12 },
-      islamabad: { name: "Islamabad", lat: 33.7100, lng: 73.0600, zoom: 12 },
-      rawalpindi: { name: "Rawalpindi", lat: 33.5840, lng: 73.0670, zoom: 13 },
-      peshawar: { name: "Peshawar", lat: 34.0080, lng: 71.5450, zoom: 13 },
-      quetta: { name: "Quetta", lat: 30.1950, lng: 67.0110, zoom: 13 },
-      multan: { name: "Multan", lat: 30.2100, lng: 71.4700, zoom: 13 },
-      faisalabad: { name: "Faisalabad", lat: 31.4220, lng: 73.0820, zoom: 13 },
-      sukkur: { name: "Sukkur", lat: 27.7052, lng: 68.8574, zoom: 13 }
-    };
-
-    // Verified Built-in Pakistan Courts, Judicial Complexes, Bar Councils & FIA/NCCIA Directory
-    const VERIFIED_PAKISTAN_DIRECTORY = [
-      // Islamabad
-      { id: "dir-sc-isb", name: "Supreme Court of Pakistan (Principal Seat)", type: "court", badge: "Apex Court", city: "Islamabad", address: "Constitution Avenue, Red Zone, Sector G-5/2, Islamabad", lat: 33.7235, lng: 73.0985 },
-      { id: "dir-ihc-isb", name: "Islamabad High Court (IHC)", type: "court", badge: "High Court", city: "Islamabad", address: "Constitution Avenue, Sector G-5/2, Islamabad", lat: 33.7215, lng: 73.0965 },
-      { id: "dir-dc-isb", name: "District & Sessions Courts / Judicial Complex Islamabad", type: "court", badge: "District Court", city: "Islamabad", address: "Sector G-11/4, Islamabad", lat: 33.6666, lng: 72.9990 },
-      { id: "dir-fia-hq", name: "FIA / NCCIA Cyber Crime Headquarters", type: "legal", badge: "FIA / NCCIA", city: "Islamabad", address: "2nd Floor, National Police Foundation Building, Sector G-10/4, Islamabad", lat: 33.6795, lng: 73.0185 },
-      { id: "dir-fia-isb", name: "FIA / NCCIA Cyber Crime Reporting Center Islamabad", type: "legal", badge: "FIA / NCCIA", city: "Islamabad", address: "Plaza 5/C, Street 169, Sector G-13/3, Islamabad", lat: 33.6530, lng: 72.9680 },
-
-      // Rawalpindi
-      { id: "dir-lhc-rwp", name: "Lahore High Court (Rawalpindi Bench)", type: "court", badge: "High Court Bench", city: "Rawalpindi", address: "High Court Road / Katchery, Rawalpindi", lat: 33.5675, lng: 73.0765 },
-      { id: "dir-dc-rwp", name: "District & Sessions Courts (Katchery) Rawalpindi", type: "court", badge: "District Court", city: "Rawalpindi", address: "Katchery Chowk, Rawalpindi", lat: 33.5785, lng: 73.0695 },
-      { id: "dir-fia-rwp", name: "FIA / NCCIA Cyber Crime Reporting Center Rawalpindi", type: "legal", badge: "FIA / NCCIA", city: "Rawalpindi", address: "7A, West Service Road, New Gulzar-e-Quaid, Rawalpindi", lat: 33.5975, lng: 73.1285 },
-
-      // Lahore
-      { id: "dir-lhc-lhr", name: "Lahore High Court (Principal Seat)", type: "court", badge: "High Court", city: "Lahore", address: "Shahrah-e-Quaid-e-Azam (Mall Road), Lahore", lat: 31.5640, lng: 74.3146 },
-      { id: "dir-sc-lhr", name: "Supreme Court of Pakistan (Lahore Registry)", type: "court", badge: "Supreme Court Registry", city: "Lahore", address: "Shahrah-e-Quaid-e-Azam (Mall Road), Lahore", lat: 31.5632, lng: 74.3135 },
-      { id: "dir-dc-lhr", name: "District & Sessions Courts (Aiwan-e-Adl / Katchery) Lahore", type: "court", badge: "District Court", city: "Lahore", address: "Lower Mall, Near GCU, Lahore", lat: 31.5738, lng: 74.3058 },
-      { id: "dir-pbc-lhr", name: "Punjab Bar Council & High Court Bar Association", type: "legal", badge: "Bar Council", city: "Lahore", address: "9-Fane Road, Near Lahore High Court, Lahore", lat: 31.5612, lng: 74.3145 },
-      { id: "dir-fia-lhr", name: "FIA / NCCIA Cyber Crime Reporting Center Lahore", type: "legal", badge: "FIA / NCCIA", city: "Lahore", address: "8-B, Block G, Gulberg II, Lahore", lat: 31.5190, lng: 74.3510 },
-
-      // Karachi
-      { id: "dir-shc-khi", name: "Sindh High Court (Principal Seat)", type: "court", badge: "High Court", city: "Karachi", address: "Court Road, Saddar, Karachi", lat: 24.8559, lng: 67.0206 },
-      { id: "dir-sc-khi", name: "Supreme Court of Pakistan (Karachi Registry)", type: "court", badge: "Supreme Court Registry", city: "Karachi", address: "Court Road, Saddar, Karachi", lat: 24.8548, lng: 67.0195 },
-      { id: "dir-cc-khi", name: "City Courts (District & Sessions Courts Karachi)", type: "court", badge: "District Court", city: "Karachi", address: "M.A. Jinnah Road, Saddar, Karachi", lat: 24.8535, lng: 67.0075 },
-      { id: "dir-malir-khi", name: "District & Sessions Courts Malir Karachi", type: "court", badge: "District Court", city: "Karachi", address: "Malir City / Quaidabad, Karachi", lat: 24.8925, lng: 67.1985 },
-      { id: "dir-fia-khi", name: "FIA / NCCIA Cyber Crime Reporting Center Karachi", type: "legal", badge: "FIA / NCCIA", city: "Karachi", address: "Near Darul Sehat Hospital, Gulistan-e-Johar, Karachi", lat: 24.9180, lng: 67.1290 },
-
-      // Hyderabad
-      { id: "dir-shc-hyd", name: "Sindh High Court (Circuit Bench Hyderabad)", type: "court", badge: "High Court Bench", city: "Hyderabad", address: "Thandi Sarak, Hyderabad", lat: 25.3885, lng: 68.3660 },
-      { id: "dir-dc-hyd", name: "District & Sessions Courts / Civil Courts Hyderabad", type: "court", badge: "District Court", city: "Hyderabad", address: "Civil Lines / Thandi Sarak, Hyderabad", lat: 25.3872, lng: 68.3645 },
-      { id: "dir-fia-hyd", name: "FIA / NCCIA Cyber Crime Reporting Center Hyderabad", type: "legal", badge: "FIA / NCCIA", city: "Hyderabad", address: "Plot A-100, SITE Area, Near Custom House, Hyderabad", lat: 25.3740, lng: 68.3780 },
-
-      // Sukkur
-      { id: "dir-shc-suk", name: "Sindh High Court (Circuit Bench Sukkur)", type: "court", badge: "High Court Bench", city: "Sukkur", address: "Queens Road / Barrage Road, Sukkur", lat: 27.7052, lng: 68.8574 },
-      { id: "dir-dc-suk", name: "District & Sessions Courts Sukkur", type: "court", badge: "District Court", city: "Sukkur", address: "Katchery Road, Sukkur", lat: 27.7025, lng: 68.8595 },
-      { id: "dir-fia-suk", name: "FIA / NCCIA Cyber Crime Reporting Center Sukkur", type: "legal", badge: "FIA / NCCIA", city: "Sukkur", address: "House A-126, Sindh Housing Society, Airport Road, Sukkur", lat: 27.7170, lng: 68.8180 },
-
-      // Peshawar
-      { id: "dir-phc-pew", name: "Peshawar High Court (Principal Seat)", type: "court", badge: "High Court", city: "Peshawar", address: "Khyber Road / Sunehri Masjid Road, Peshawar", lat: 34.0068, lng: 71.5535 },
-      { id: "dir-dc-pew", name: "Judicial Complex / District & Sessions Courts Peshawar", type: "court", badge: "Judicial Complex", city: "Peshawar", address: "Khyber Road, Peshawar", lat: 34.0045, lng: 71.5565 },
-      { id: "dir-fia-pew", name: "FIA / NCCIA Cyber Crime Reporting Center Peshawar", type: "legal", badge: "FIA / NCCIA", city: "Peshawar", address: "Opposite RMI Hospital, Hayatabad Phase V, Peshawar", lat: 33.9935, lng: 71.4390 },
-
-      // Quetta
-      { id: "dir-bhc-qta", name: "High Court of Balochistan (Principal Seat)", type: "court", badge: "High Court", city: "Quetta", address: "Zarghoon Road, Quetta", lat: 30.1935, lng: 67.0095 },
-      { id: "dir-dc-qta", name: "District & Sessions Courts (Katchery) Quetta", type: "court", badge: "District Court", city: "Quetta", address: "Jinnah Road / Shahrah-e-Adalat, Quetta", lat: 30.1970, lng: 67.0120 },
-      { id: "dir-fia-qta", name: "FIA / NCCIA Cyber Crime Reporting Center Quetta", type: "legal", badge: "FIA / NCCIA", city: "Quetta", address: "FIA Office Bungalow 105, Shabo Road, Quetta", lat: 30.2055, lng: 67.0185 },
-
-      // Multan
-      { id: "dir-lhc-mux", name: "Lahore High Court (Multan Bench)", type: "court", badge: "High Court Bench", city: "Multan", address: "Old Bahawalpur Road / High Court Road, Multan", lat: 30.1915, lng: 71.4545 },
-      { id: "dir-dc-mux", name: "Judicial Complex / District & Sessions Courts Multan", type: "court", badge: "Judicial Complex", city: "Multan", address: "Mattital Road / MDA Chowk, Multan", lat: 30.2095, lng: 71.4690 },
-      { id: "dir-fia-mux", name: "FIA / NCCIA Cyber Crime Reporting Center Multan", type: "legal", badge: "FIA / NCCIA", city: "Multan", address: "House 06, Street 3, Shalimar Colony, Bosan Town, Multan", lat: 30.2285, lng: 71.4845 },
-
-      // Faisalabad
-      { id: "dir-dc-fsd", name: "District & Sessions Courts / Judicial Complex Faisalabad", type: "court", badge: "District Court", city: "Faisalabad", address: "Circular Road / Katchery Bazar, Faisalabad", lat: 31.4215, lng: 73.0815 },
-      { id: "dir-fia-fsd", name: "FIA / NCCIA Cyber Crime Reporting Center Faisalabad", type: "legal", badge: "FIA / NCCIA", city: "Faisalabad", address: "Street 2, Zia Town, East Canal Road, Faisalabad", lat: 31.4345, lng: 73.1245 }
-    ];
-
-    const SAMPLE_CHIPS = [
-      {
-        en: "Online Banking / JazzCash Fraud",
-        roman_urdu: "Online Banking / JazzCash Fraud",
-        prompt_en: "Someone called pretending to be from my bank / JazzCash helpline, tricked me into sharing an OTP, and transferred Rs. 65,000 from my account. What legal action can I take in Pakistan?",
-        prompt_roman_urdu: "Kisi ne bank / JazzCash helpline ka numainda ban kar call ki, OTP le kar mere account se Rs. 65,000 nikal liye. Pakistan ke qanoon ke mutabiq main kya karoon?"
-      },
-      {
-        en: "Landlord Illegal Eviction",
-        roman_urdu: "Makan Malik ki Zabardasti Bedakhli",
-        prompt_en: "My landlord is threatening to throw my family out and cut off electricity/water without a Rent Controller order even though I have a valid rent agreement and paid rent.",
-        prompt_roman_urdu: "Mera makan malik bina Rent Controller ke order ke mujhe aur meri family ko ghar se zabardasti nikalne ki dhamki de raha hai aur bijli paani band kar raha hai, jabke mere paas rent agreement hai."
-      },
-      {
-        en: "Fake Social Media Account / Harassment",
-        roman_urdu: "Fake Social Media Account / Harassment",
-        prompt_en: "Someone created a fake Facebook and Instagram account using my photos and is blackmailing and harassing me online.",
-        prompt_roman_urdu: "Kisi ne meri tasveerain use kar ke fake Facebook aur Instagram account banaya hai aur mujhe online blackmail aur harass kar raha hai."
-      },
-      {
-        en: "Police Refusing to Register FIR",
-        roman_urdu: "Police FIR Darj Karne Se Inkar",
-        prompt_en: "My motorcycle was snatched at gunpoint yesterday, and the local police station (SHO) is refusing to register my FIR.",
-        prompt_roman_urdu: "Kal meri motorcycle gunpoint par cheen li gayi aur ilaqay ka thana (SHO) meri FIR darj karne se inkar kar raha hai."
-      },
-      {
-        en: "Defective Product / Consumer Rights",
-        roman_urdu: "Kharab Product / Consumer Rights",
-        prompt_en: "I bought a brand new refrigerator with a 1-year warranty, it stopped working in 10 days, and the shopkeeper is refusing to repair, replace, or refund it.",
-        prompt_roman_urdu: "Maine 1 saal ki warranty ke sath naya fridge khareeda tha jo 10 din mein kharab ho gaya, aur dukandar na repair kar raha hai na paise wapas de raha hai."
-      }
-    ];
-
-    const UI_STRINGS = {
-      en: {
-        logoSubtitle: "Pakistani Legal Rights Assistant",
-        savedCasesBtnLabel: "Saved Cases",
-        heroBadge: "Constitution 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Consumer & Rent Laws",
-        heroTitle: "Know Your Legal Rights in Pakistan",
-        heroSubtitle: "Describe your situation in everyday English or Roman Urdu. Get exact Pakistani laws, bail info, practical steps, and a ready-to-use complaint draft.",
-        inputLabel: "Describe your legal problem",
-        inputPlaceholder: "Example: Someone took Rs. 45,000 from my JazzCash account via a fake helpline call, or my landlord locked my shop without court order...",
-        chipsLabel: "Quick Sample Issues (Click to try)",
-        inputHintText: "Private & confidential. Output follows selected language.",
-        analyzeBtnText: "Analyze Legal Rights",
-        loadingText: "Reviewing Pakistani Constitution, PPC 1860, CrPC 1898, PECA 2016 & relevant statutes...",
-        resSummaryBadge: "Legal Assessment",
-        saveCaseBtnText: "Save Case",
-        shareWaBtnText: "Share on WhatsApp",
-        secLawsTitle: "Applicable Pakistani Laws & Constitutional Articles",
-        secPenaltyTitle: "Penalty, Fine & Bail Status",
-        secForumTitle: "Recommended Authority / Court",
-        secStepsTitle: "Step-by-Step Action Plan",
-        secDraftTitle: "Ready-to-Use Complaint / Application Draft",
-        secDraftSubtitle: "Replace bracketed placeholders like [Your Name], [CNIC], [Date] before submitting.",
-        copyDraftBtnText: "Copy Application Draft",
-        mapTitle: "Nearest Court & Legal Help Finder (All Pakistan)",
-        mapSubtitle: "Find Supreme Court & High Courts, Judicial Complexes, Bar Councils, FIA Cyber Crime (NCCIA/NR3C) Offices, Legal Offices, and Police Stations anywhere in Pakistan.",
-        findCourtBtnText: "Find Nearest Court / Legal Office (GPS)",
-        citySearchBarLabel: "Select City / Search Location in Pakistan",
-        nearbyListTitle: "Courts, Legal Offices & Stations"
-      },
-      roman_urdu: {
-        logoSubtitle: "Pakistani Qanooni Haqooq Assistant",
-        savedCasesBtnLabel: "Mehfooz Cases",
-        heroBadge: "Aaeen-e-Pakistan 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Consumer & Rent Laws",
-        heroTitle: "Pakistan Mein Apne Qanooni Haqooq Janein",
-        heroSubtitle: "Apna masla aam English ya Roman Urdu mein likhein. Mutalliqa Pakistani qawaneen, zamanat ki tafseel, amli iqdamat aur tayyar darkhwast hasil karein.",
-        inputLabel: "Apna qanooni masla yahan likhein",
-        inputPlaceholder: "Misal: Kisi ne fake helpline call se mere JazzCash se Rs. 45,000 nikal liye, ya makan malik ne bina court order meri dukaan band kar di...",
-        chipsLabel: "Aam Masail (Click kar ke azmayein)",
-        inputHintText: "Aap ki maloomat mehfooz hain. Jawab muntakhib zaban mein milega.",
-        analyzeBtnText: "Qanooni Mashwara Hasil Karein",
-        loadingText: "Aaeen-e-Pakistan 1973, PPC 1860, CrPC 1898 aur PECA 2016 ka jaiza liya ja raha hai...",
-        resSummaryBadge: "Qanooni Jaiza",
-        saveCaseBtnText: "Case Mehfooz Karein",
-        shareWaBtnText: "WhatsApp Par Share Karein",
-        secLawsTitle: "Laagu Hone Wale Pakistani Qawaneen aur Aaeeni Dafaat",
-        secPenaltyTitle: "Saza, Jurmana aur Zamanat (Bail) ki Tafseel",
-        secForumTitle: "Mutalliqa Idara / Adalat (Recommended Forum)",
-        secStepsTitle: "Marhala-war Amli Iqdamat (Step-by-Step)",
-        secDraftTitle: "Tayyar Darkhwast / Complaint Draft",
-        secDraftSubtitle: "Jama karwane se pehle [Your Name], [CNIC], [Date] jaisi khali jagahein bhar lein.",
-        copyDraftBtnText: "Darkhwast Copy Karein",
-        mapTitle: "Qareebi Adalat aur Qanooni Madad Talash Karein (Poore Pakistan Mein)",
-        mapSubtitle: "Poore Pakistan mein High Courts, District Courts, Bar Councils, FIA Cyber Crime Offices aur Police Stations dhoondein.",
-        findCourtBtnText: "Qareebi Adalat / Legal Office (GPS)",
-        citySearchBarLabel: "Pakistan Mein Shehar ya Ilaqa Chunein",
-        nearbyListTitle: "Adalatein, FIA / Bar Offices aur Thanay"
-      }
-    };
-
-    // =========================================================================
-    // 3. UTILITIES & LANGUAGE SWITCHER
-    // =========================================================================
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return "";
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function showAlert(message, type = "error") {
-      const banner = document.getElementById("alertBanner");
-      const box = document.getElementById("alertBox");
-      const styles = {
-        error: "bg-rose-50 border-rose-200 text-rose-800",
-        success: "bg-emerald-50 border-emerald-200 text-emerald-800",
-        info: "bg-blue-50 border-blue-200 text-blue-800"
-      };
-      box.className = `rounded-xl border p-4 flex items-start justify-between gap-3 text-sm ${styles[type] || styles.info}`;
-      box.innerHTML = `
-        <span>${escapeHtml(message)}</span>
-        <button type="button" onclick="hideAlert()" class="font-bold opacity-70 hover:opacity-100 shrink-0">&times;</button>
-      `;
-      banner.classList.remove("hidden");
-    }
-
-    function hideAlert() {
-      document.getElementById("alertBanner").classList.add("hidden");
-    }
-
-    function setLanguage(lang) {
-      currentLang = lang === "roman_urdu" ? "roman_urdu" : "en";
-      const enBtn = document.getElementById("langEnBtn");
-      const urBtn = document.getElementById("langUrBtn");
-
-      if (currentLang === "en") {
-        enBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm";
-        urBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
-      } else {
-        urBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-emerald-800 shadow-sm";
-        enBtn.className = "px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900";
-      }
-
-      const dict = UI_STRINGS[currentLang];
-      Object.keys(dict).forEach((id) => {
-        if (id === "inputPlaceholder") return;
-        const el = document.getElementById(id);
-        if (el) el.textContent = dict[id];
-      });
-      document.getElementById("issueInput").placeholder = dict.inputPlaceholder;
-
-      renderSampleChips();
-    }
-
-    function renderSampleChips() {
-      const container = document.getElementById("chipsContainer");
-      container.innerHTML = SAMPLE_CHIPS.map((chip, idx) => `
-        <button
-          type="button"
-          onclick="useSampleChip(${idx})"
-          class="px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 transition cursor-pointer"
-        >
-          ${escapeHtml(currentLang === "roman_urdu" ? chip.roman_urdu : chip.en)}
-        </button>
-      `).join("");
-    }
-
-    function useSampleChip(idx) {
-      const chip = SAMPLE_CHIPS[idx];
-      if (!chip) return;
-      const input = document.getElementById("issueInput");
-      input.value = currentLang === "roman_urdu" ? chip.prompt_roman_urdu : chip.prompt_en;
-      input.focus();
-    }
-
-    // =========================================================================
-    // 4. LEGAL ANALYSIS API CALL & RENDERING
-    // =========================================================================
-    async function analyzeIssue() {
-      hideAlert();
-      const inputEl = document.getElementById("issueInput");
-      const issue = inputEl.value.trim();
-
-      if (!issue || issue.length < 10) {
-        showAlert(
-          currentLang === "roman_urdu"
-            ? "Meharbani farma kar apna masla kam az kam 10 haroof mein tafseel se likhein."
-            : "Please describe your legal issue in at least a sentence before analyzing.",
-          "error"
-        );
-        inputEl.focus();
-        return;
-      }
-
-      const btn = document.getElementById("analyzeBtn");
-      const icon = document.getElementById("analyzeIcon");
-      const spinner = document.getElementById("analyzeSpinner");
-      const loadingSection = document.getElementById("loadingSection");
-      const resultsSection = document.getElementById("resultsSection");
-
-      btn.disabled = true;
-      icon.classList.add("hidden");
-      spinner.classList.remove("hidden");
-      loadingSection.classList.remove("hidden");
-      resultsSection.classList.add("hidden");
-
-      let result = null;
-
-      try {
-        const response = await fetch("/api/legal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ issue, language: currentLang })
-        });
-
-        const rawText = await response.text();
-        let parsedBody = null;
-        try {
-          parsedBody = JSON.parse(rawText);
-        } catch {
-          throw new Error(`Unexpected server response (HTTP ${response.status}).`);
-        }
-
-        if (!response.ok) {
-          throw new Error(parsedBody?.error || "Unable to analyze legal issue at this moment.");
-        }
-
-        if (!parsedBody || typeof parsedBody !== "object") {
-          throw new Error("Invalid legal response structure received.");
-        }
-
-        result = parsedBody;
-        currentAnalysis = {
-          query: issue,
-          language: currentLang,
-          result
-        };
-
-        renderResults(result);
-        resultsSection.classList.remove("hidden");
-        resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (err) {
-        showAlert(err?.message || "Network error while contacting legal engine.", "error");
-      } finally {
-        btn.disabled = false;
-        icon.classList.remove("hidden");
-        spinner.classList.add("hidden");
-        loadingSection.classList.add("hidden");
-      }
-    }
-
-    function renderResults(result) {
-      const safeResult = result && typeof result === "object" ? result : {};
-
-      document.getElementById("resSummary").textContent = safeResult.issue_summary || "Legal Analysis Complete";
-
-      const lawsEl = document.getElementById("resLaws");
-      const laws = Array.isArray(safeResult.applicable_laws) ? safeResult.applicable_laws : [];
-      if (laws.length === 0) {
-        lawsEl.innerHTML = `<p class="text-sm text-slate-500">No specific statutory sections returned.</p>`;
-      } else {
-        lawsEl.innerHTML = laws.map((law) => `
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-1.5">
-            <span class="inline-block w-fit text-xs font-bold px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-200">
-              ${escapeHtml(law?.code || "Law Reference")}
-            </span>
-            <h4 class="font-bold text-sm text-slate-900">${escapeHtml(law?.title || "")}</h4>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(law?.explanation || "")}</p>
-          </div>
-        `).join("");
-      }
-
-      const penaltyEl = document.getElementById("resPenalty");
-      const pb = safeResult.penalty_and_bail;
-      if (pb && typeof pb === "object") {
-        const bailText = pb.bail_status || "Check with Advocate";
-        const isNonBailable = /non[-\s]?bailable/i.test(bailText);
-        const isBailable = !isNonBailable && /bailable/i.test(bailText);
-        const badgeColor = isNonBailable
-          ? "bg-rose-100 text-rose-800 border-rose-200"
-          : isBailable
-          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-          : "bg-slate-100 text-slate-800 border-slate-200";
-
-        penaltyEl.innerHTML = `
-          <div class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${badgeColor} mb-1">
-            ${escapeHtml(bailText)}
-          </div>
-          ${pb.punishment ? `<p><strong class="text-slate-900">Punishment:</strong> ${escapeHtml(pb.punishment)}</p>` : ""}
-          ${pb.fine ? `<p><strong class="text-slate-900">Fine / Compensation:</strong> ${escapeHtml(pb.fine)}</p>` : ""}
-          ${pb.details ? `<p class="text-slate-600">${escapeHtml(pb.details)}</p>` : ""}
-        `;
-      } else {
-        penaltyEl.textContent = pb || "Consult an Advocate regarding applicable penalties and bail.";
-      }
-
-      const forumEl = document.getElementById("resForum");
-      const rf = safeResult.recommended_forum;
-      if (rf && typeof rf === "object") {
-        forumEl.innerHTML = `
-          <p class="font-bold text-slate-900 mb-1">${escapeHtml(rf.authority || rf.name || "")}</p>
-          <p class="text-slate-600">${escapeHtml(rf.details || rf.explanation || "")}</p>
-        `;
-      } else {
-        forumEl.innerHTML = `<p class="font-semibold text-slate-800">${escapeHtml(rf || "")}</p>`;
-      }
-
-      const stepsEl = document.getElementById("resSteps");
-      const steps = Array.isArray(safeResult.step_by_step_action) ? safeResult.step_by_step_action : [];
-      stepsEl.innerHTML = steps.map((step, i) => {
-        const cleanStep = String(step).replace(/^\d+[\.\)\-]\s*/, "");
-        return `
-          <li class="flex items-start gap-3">
-            <span class="w-6 h-6 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-              ${i + 1}
-            </span>
-            <span class="text-sm text-slate-700 leading-relaxed">${escapeHtml(cleanStep)}</span>
-          </li>
-        `;
-      }).join("");
-
-      document.getElementById("resDraft").textContent = safeResult.draft_application || "";
-    }
-
-    async function copyDraft() {
-      const draft = document.getElementById("resDraft").textContent;
-      if (!draft) return;
-      try {
-        await navigator.clipboard.writeText(draft);
-        const btnText = document.getElementById("copyDraftBtnText");
-        btnText.textContent = currentLang === "roman_urdu" ? "Copy Ho Gaya!" : "Copied!";
-        setTimeout(() => {
-          btnText.textContent = UI_STRINGS[currentLang].copyDraftBtnText;
-        }, 2000);
-      } catch {
-        showAlert("Could not copy automatically. Please select the text and copy manually.", "error");
-      }
-    }
-
-    function shareWhatsApp() {
-      if (!currentAnalysis || !currentAnalysis.result) return;
-      const result = currentAnalysis.result;
-      const lawsText = (result.applicable_laws || [])
-        .slice(0, 4)
-        .map((l) => `• *${l.code}*: ${l.title}`)
-        .join("\n");
-
-      const penaltyText = typeof result.penalty_and_bail === "object"
-        ? `${result.penalty_and_bail.bail_status || ""} | ${result.penalty_and_bail.punishment || ""}`
-        : (result.penalty_and_bail || "");
-
-      const forumText = typeof result.recommended_forum === "object"
-        ? (result.recommended_forum.authority || result.recommended_forum.name || "")
-        : (result.recommended_forum || "");
-
-      const stepsText = (result.step_by_step_action || [])
-        .slice(0, 5)
-        .map((s, idx) => `${idx + 1}. ${String(s).replace(/^\d+[\.\)\-]\s*/, "")}`)
-        .join("\n");
-
-      const msg = [
-        "*HaqooqAI — Pakistani Legal Rights Summary*",
-        "",
-        `*Issue:* ${result.issue_summary || ""}`,
-        "",
-        "*Applicable Laws:*",
-        lawsText,
-        "",
-        `*Penalty & Bail:* ${penaltyText}`,
-        `*Recommended Forum:* ${forumText}`,
-        "",
-        "*Action Steps:*",
-        stepsText,
-        "",
-        "_Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings._"
-      ].join("\n");
-
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-    }
-
-    // =========================================================================
-    // 5. SUPABASE AUTHENTICATION & SAVED CASES (legal_cases table)
-    // =========================================================================
-    async function initAuth() {
-      if (!supabaseClient) {
-        updateAuthState(null);
-        return;
-      }
-      try {
-        const { data: { session } } = await supabaseClient.auth.getSession();
-        updateAuthState(session?.user || null);
-
-        supabaseClient.auth.onAuthStateChange((_event, session) => {
-          updateAuthState(session?.user || null);
-        });
-      } catch (err) {
-        console.warn("Supabase auth init error:", err);
-        updateAuthState(null);
-      }
-    }
-
-    function updateAuthState(user) {
-      currentUser = user;
-      const label = document.getElementById("accountBtnLabel");
-      const drawerUserLabel = document.getElementById("drawerUserLabel");
-      const drawerFooter = document.getElementById("drawerFooter");
-      const countBadge = document.getElementById("savedCasesCount");
-
-      if (user) {
-        isGuest = false;
-        const shortName = user.email ? user.email.split("@")[0] : "Account";
-        label.textContent = shortName.length > 14 ? shortName.slice(0, 14) + "…" : shortName;
-        drawerUserLabel.textContent = user.email || "Signed In";
-        drawerFooter.classList.remove("hidden");
-        fetchSavedCases();
-      } else {
-        label.textContent = isGuest ? "Guest" : "Sign In";
-        drawerUserLabel.textContent = isGuest ? "Guest mode (sign in to save cases)" : "Sign in to sync your saved cases";
-        drawerFooter.classList.add("hidden");
-        countBadge.classList.add("hidden");
-        savedCases = [];
-        renderSavedCasesList();
-      }
-    }
-
-    function handleAccountButtonClick() {
-      if (currentUser) {
-        openCasesDrawer();
-      } else {
-        openAuthModal("signin");
-      }
-    }
-
-    function openAuthModal(tab = "signin") {
-      switchAuthTab(tab);
-      document.getElementById("authFeedback").classList.add("hidden");
-      document.getElementById("authModal").classList.remove("hidden");
-    }
-
-    function closeAuthModal() {
-      document.getElementById("authModal").classList.add("hidden");
-    }
-
-    function switchAuthTab(tab) {
-      authMode = tab;
-      const tabIn = document.getElementById("tabSignIn");
-      const tabUp = document.getElementById("tabSignUp");
-      const submitBtn = document.getElementById("authSubmitBtn");
-
-      if (tab === "signin") {
-        tabIn.className = "py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition";
-        tabUp.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
-        submitBtn.textContent = "Sign In with Email";
-      } else {
-        tabUp.className = "py-2 rounded-lg text-xs font-bold bg-white text-emerald-800 shadow-sm transition";
-        tabIn.className = "py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
-        submitBtn.textContent = "Create Account (Sign Up)";
-      }
-    }
-
-    function showAuthFeedback(msg, isError = false) {
-      const el = document.getElementById("authFeedback");
-      el.className = `rounded-xl p-3 text-xs font-medium border ${
-        isError ? "bg-rose-50 text-rose-800 border-rose-200" : "bg-emerald-50 text-emerald-800 border-emerald-200"
-      }`;
-      el.textContent = msg;
-      el.classList.remove("hidden");
-    }
-
-    async function handleEmailAuth(e) {
-      e.preventDefault();
-      if (!supabaseClient) {
-        showAuthFeedback("Supabase client failed to initialize.", true);
-        return;
-      }
-
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const submitBtn = document.getElementById("authSubmitBtn");
-      submitBtn.disabled = true;
-
-      try {
-        if (authMode === "signin") {
-          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-          closeAuthModal();
-          showAlert("Signed in successfully!", "success");
-        } else {
-          const { data, error } = await supabaseClient.auth.signUp({
-            email,
-            password,
-            options: { emailRedirectTo: window.location.origin }
-          });
-          if (error) throw error;
-          if (data.user && !data.session) {
-            showAuthFeedback("Account created! Please check your email inbox (and spam folder) and click the verification link before signing in.", false);
-          } else {
-            closeAuthModal();
-            showAlert("Account created and signed in!", "success");
-          }
-        }
-      } catch (err) {
-        showAuthFeedback(err?.message || "Authentication failed.", true);
-      } finally {
-        submitBtn.disabled = false;
-      }
-    }
-
-    async function signInWithGoogle() {
-      if (!supabaseClient) {
-        showAuthFeedback("Supabase client failed to initialize.", true);
-        return;
-      }
-      try {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: window.location.origin }
-        });
-        if (error) throw error;
-      } catch (err) {
-        showAuthFeedback(err?.message || "Google Sign-In failed.", true);
-      }
-    }
-
-    function continueAsGuest() {
-      isGuest = true;
-      updateAuthState(null);
-      closeAuthModal();
-    }
-
-    async function signOut() {
-      if (supabaseClient) {
-        try {
-          await supabaseClient.auth.signOut();
-        } catch (err) {
-          console.warn("Sign out error:", err);
-        }
-      }
-      isGuest = false;
-      updateAuthState(null);
-      closeCasesDrawer();
-      showAlert("You have been signed out.", "info");
-    }
-
-    function openCasesDrawer() {
-      document.getElementById("casesDrawerBackdrop").classList.remove("hidden");
-      document.getElementById("casesDrawer").classList.remove("translate-x-full");
-      if (currentUser && supabaseClient) fetchSavedCases();
-      else renderSavedCasesList();
-    }
-
-    function closeCasesDrawer() {
-      document.getElementById("casesDrawerBackdrop").classList.add("hidden");
-      document.getElementById("casesDrawer").classList.add("translate-x-full");
-    }
-
-    async function fetchSavedCases() {
-      if (!currentUser || !supabaseClient) return;
-      try {
-        const { data, error } = await supabaseClient
-          .from("legal_cases")
-          .select("*")
-          .eq("user_id", currentUser.id)
-          .order("created_at", { ascending: false })
-          .limit(30);
-
-        if (error) {
-          renderSavedCasesList(error.message);
-          return;
-        }
-
-        savedCases = Array.isArray(data) ? data : [];
-        const countBadge = document.getElementById("savedCasesCount");
-        countBadge.textContent = savedCases.length;
-        countBadge.classList.remove("hidden");
-        renderSavedCasesList();
-      } catch (err) {
-        renderSavedCasesList(err?.message || "Unable to fetch saved cases.");
-      }
-    }
-
-    function renderSavedCasesList(errorMsg = null) {
-      const container = document.getElementById("casesList");
-
-      if (!currentUser) {
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center space-y-3">
-            <p class="text-sm text-slate-600">Sign in to save legal assessments and view your case history across sessions.</p>
-            <button type="button" onclick="closeCasesDrawer(); openAuthModal('signin');" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition">
-              Sign In / Sign Up
-            </button>
-          </div>
-        `;
-        return;
-      }
-
-      if (errorMsg) {
-        container.innerHTML = `
-          <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 text-xs text-amber-900">
-            Could not fetch <code>legal_cases</code>: ${escapeHtml(errorMsg)}
-          </div>
-        `;
-        return;
-      }
-
-      if (savedCases.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 p-5 text-center text-xs text-slate-500">
-            No saved cases yet. Analyze a legal issue and click <strong>"Save Case"</strong> to store it here.
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = savedCases.map((c) => {
-        const dateStr = c.created_at
-          ? new Date(c.created_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })
-          : "";
-        const summary = c.issue_summary || c.result?.issue_summary || c.query || "Saved Case";
-        return `
-          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm hover:border-emerald-300 transition space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                ${escapeHtml(c.language === "roman_urdu" ? "Roman Urdu" : "English")}
-              </span>
-              <span class="text-[11px] text-slate-400">${escapeHtml(dateStr)}</span>
-            </div>
-            <p class="text-xs font-bold text-slate-800">${escapeHtml(summary)}</p>
-            <div class="flex items-center justify-between pt-1">
-              <button type="button" onclick="loadSavedCase('${escapeHtml(c.id)}')" class="text-xs font-bold text-emerald-700 hover:text-emerald-900">
-                Open Case &rarr;
-              </button>
-              <button type="button" onclick="deleteSavedCase('${escapeHtml(c.id)}')" class="text-xs font-semibold text-rose-600 hover:text-rose-800">
-                Delete
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function saveCurrentCase() {
-      if (!currentAnalysis || !currentAnalysis.result) return;
-      if (!supabaseClient) {
-        showAlert("Supabase client is unavailable.", "error");
-        return;
-      }
-      if (!currentUser) {
-        openAuthModal("signin");
-        showAuthFeedback("Please sign in with Email or Google to save cases to your account.", false);
-        return;
-      }
-
-      const btnText = document.getElementById("saveCaseBtnText");
-      btnText.textContent = "Saving...";
-
-      try {
-        const payload = {
-          user_id: currentUser.id,
-          query: currentAnalysis.query,
-          language: currentAnalysis.language,
-          issue_summary: currentAnalysis.result.issue_summary || "",
-          result: currentAnalysis.result
-        };
-
-        const { error } = await supabaseClient.from("legal_cases").insert([payload]);
-        if (error) throw error;
-
-        btnText.textContent = currentLang === "roman_urdu" ? "Mehfooz Ho Gaya!" : "Saved!";
-        setTimeout(() => {
-          btnText.textContent = UI_STRINGS[currentLang].saveCaseBtnText;
-        }, 2200);
-        fetchSavedCases();
-      } catch (err) {
-        btnText.textContent = UI_STRINGS[currentLang].saveCaseBtnText;
-        showAlert(`Could not save case: ${err?.message || "Unknown error"}`, "error");
-      }
-    }
-
-    function loadSavedCase(id) {
-      const found = savedCases.find((c) => String(c.id) === String(id));
-      if (!found || !found.result) return;
-
-      if (found.language === "en" || found.language === "roman_urdu") {
-        setLanguage(found.language);
-      }
-      document.getElementById("issueInput").value = found.query || "";
-      currentAnalysis = {
-        query: found.query || "",
-        language: found.language || currentLang,
-        result: found.result
-      };
-      renderResults(found.result);
-      document.getElementById("resultsSection").classList.remove("hidden");
-      closeCasesDrawer();
-      document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
-    async function deleteSavedCase(id) {
-      if (!currentUser || !supabaseClient) return;
-      try {
-        const { error } = await supabaseClient
-          .from("legal_cases")
-          .delete()
-          .eq("id", id)
-          .eq("user_id", currentUser.id);
-
-        if (error) throw error;
-        fetchSavedCases();
-      } catch (err) {
-        showAlert(`Failed to delete case: ${err?.message || "Unknown error"}`, "error");
-      }
-    }
-
-    // =========================================================================
-    // 6. ALL-PAKISTAN NEAREST COURT & LEGAL HELP FINDER
-    // =========================================================================
-    function initMap(lat, lng, zoom = 5) {
-      if (typeof L === "undefined") return;
-      if (!leafletMap) {
-        leafletMap = L.map("legalMap").setView([lat, lng], zoom);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap contributors"
-        }).addTo(leafletMap);
-        mapMarkersLayer = L.layerGroup().addTo(leafletMap);
-      } else {
-        leafletMap.setView([lat, lng], zoom);
-      }
-      setTimeout(() => {
-        if (leafletMap) leafletMap.invalidateSize();
-      }, 150);
-    }
-
-    function createColoredPinIcon(type) {
-      const color = type === "court" ? "#059669" : type === "legal" ? "#d97706" : "#e11d48";
-      const ring = type === "court" ? "#064e3b" : type === "legal" ? "#92400e" : "#881337";
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
-          <path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 21 13 21s13-11.4 13-21C27 6.8 21.2 1 14 1z" fill="${color}" stroke="${ring}" stroke-width="1.8"/>
-          <circle cx="14" cy="13.5" r="5" fill="#ffffff"/>
-        </svg>
-      `;
-      return L.divIcon({
-        className: "custom-pin-icon",
-        html: svg,
-        iconSize: [28, 36],
-        iconAnchor: [14, 35],
-        popupAnchor: [0, -32]
-      });
-    }
-
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function setMapStatus(msg) {
-      const el = document.getElementById("mapStatus");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-    }
-
-    function renderCityQuickButtons() {
-      const container = document.getElementById("cityQuickButtons");
-      container.innerHTML = Object.entries(PAKISTAN_CITIES).map(([key, info]) => {
-        const isActive = key === activeCityKey;
-        const cls = isActive
-          ? "bg-emerald-700 text-white border-emerald-700 shadow-sm"
-          : "bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300";
-        return `
-          <button type="button" onclick="jumpToCity('${key}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${cls}">
-            ${escapeHtml(info.name)}
+      <div class="modal-body app-modal-body">
+        <div class="app-option">
+          <span class="emerald-badge">1-Tap Web App (PWA)</span>
+          <p>Lightweight, fast, offline-ready legal assistant directly from your browser.</p>
+          <button type="button" id="pwaInstallBtn" class="btn btn-primary full-width" onclick="triggerPWAInstall()">
+            Install HaqooqAI App
           </button>
-        `;
-      }).join("");
-    }
+          <p id="pwaInstallStatus" class="pwa-status"></p>
+        </div>
 
-    function setMapCategoryFilter(filterKey) {
-      activeCategoryFilter = filterKey;
+        <div class="divider-or"><span>OR</span></div>
 
-      const styles = {
-        all: { id: "filterAllBtn", active: "px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-900 text-white shadow-sm", inactive: "px-3 py-1.5 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200" },
-        court: { id: "filterCourtBtn", active: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-emerald-700 text-white shadow-sm", inactive: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100" },
-        legal: { id: "filterLegalBtn", active: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-amber-600 text-white shadow-sm", inactive: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100" },
-        police: { id: "filterPoliceBtn", active: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-rose-700 text-white shadow-sm", inactive: "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100" }
-      };
+        <div class="app-option">
+          <span class="gold-badge">Android Package (.APK)</span>
+          <p>Download the standalone Android APK directly to your phone.</p>
+          <a href="./HaqooqAI.apk" download="HaqooqAI.apk" class="btn btn-dark full-width">
+            Download HaqooqAI.apk
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
 
-      Object.keys(styles).forEach((k) => {
-        const btn = document.getElementById(styles[k].id);
-        if (btn) btn.className = k === filterKey ? styles[k].active : styles[k].inactive;
-      });
-
-      renderFilteredMapPlaces();
-    }
-
-    function classifyOsmElement(tags, name) {
-      const amenity = (tags.amenity || "").toLowerCase();
-      const office = (tags.office || "").toLowerCase();
-      const text = `${name} ${tags.description || ""} ${tags.operator || ""}`;
-
-      if (amenity === "courthouse" || /\b(high court|supreme court|sessions|civil court|district court|judicial complex|katchery|kachehri|tribunal|magistrate|adalat|aiwan-e-adl|banking court|family court|consumer court|labour court|anti-terrorism)\b/i.test(text)) {
-        return { type: "court", badge: "Court / Tribunal" };
-      }
-      if (office === "lawyer" || /\b(fia|nccia|cyber crime|bar council|bar association|legal aid|ombudsman|mohtasib|advocate|lawyer|law firm|attorney|legal)\b/i.test(text)) {
-        return { type: "legal", badge: /\b(fia|nccia|cyber)\b/i.test(text) ? "FIA / NCCIA" : /\bbar\b/i.test(text) ? "Bar Council / Office" : "Legal Office" };
-      }
-      if (amenity === "police" || /\b(police|thana|chowki)\b/i.test(text)) {
-        return { type: "police", badge: "Police Station" };
-      }
-      return null;
-    }
-
-    function showAllPakistanDirectory() {
-      activeCityKey = "all";
-      document.getElementById("citySelect").value = "all";
-      renderCityQuickButtons();
-      mapRefCoords = null;
-      initMap(PAKISTAN_OVERVIEW.lat, PAKISTAN_OVERVIEW.lng, PAKISTAN_OVERVIEW.zoom);
-
-      allLoadedPlaces = VERIFIED_PAKISTAN_DIRECTORY.map((p) => ({
-        ...p,
-        distance: null
-      }));
-
-      setMapStatus(`Showing ${allLoadedPlaces.length} verified Courts, High Courts, Judicial Complexes & FIA/NCCIA Offices across Pakistan. Select a city, search any area, or click GPS to scan within 15 km.`);
-      renderFilteredMapPlaces(false);
-    }
-
-    function jumpToCity(cityKey) {
-      if (cityKey === "all") {
-        showAllPakistanDirectory();
-        return;
-      }
-      const city = PAKISTAN_CITIES[cityKey];
-      if (!city) return;
-
-      activeCityKey = cityKey;
-      document.getElementById("citySelect").value = cityKey;
-      renderCityQuickButtons();
-      loadLegalFacilitiesNear(city.lat, city.lng, city.name, city.zoom);
-    }
-
-    async function searchPakistanLocation(event) {
-      event.preventDefault();
-      const input = document.getElementById("locationSearchInput");
-      const q = input.value.trim();
-      if (!q) return;
-
-      const btn = document.getElementById("locationSearchBtn");
-      btn.disabled = true;
-      btn.textContent = "...";
-      setMapStatus(`Searching OpenStreetMap for "${q}" in Pakistan...`);
-
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=pk&q=${encodeURIComponent(q)}&limit=1`;
-        const resp = await fetch(url);
-        if (!resp.ok) throw new Error("Location lookup failed.");
-        const results = await resp.json();
-
-        if (!Array.isArray(results) || results.length === 0) {
-          setMapStatus(`No location found for "${q}" in Pakistan. Try another city or tehsil name.`);
-          return;
-        }
-
-        const place = results[0];
-        const lat = parseFloat(place.lat);
-        const lng = parseFloat(place.lon);
-        const label = place.display_name.split(",").slice(0, 2).join(", ");
-
-        activeCityKey = "";
-        document.getElementById("citySelect").value = "all";
-        renderCityQuickButtons();
-        await loadLegalFacilitiesNear(lat, lng, label, 13);
-      } catch (err) {
-        setMapStatus(err?.message || "Could not search location right now.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Search";
-      }
-    }
-
-    function findNearestByGPS(isAutoBoot = false) {
-      if (!navigator.geolocation) {
-        if (!isAutoBoot) {
-          setMapStatus("GPS geolocation is not supported by this browser. Showing All-Pakistan Courts Directory.");
-        }
-        return;
-      }
-
-      if (!isAutoBoot) {
-        setMapStatus("Requesting your real-time GPS location anywhere in Pakistan...");
-      }
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          activeCityKey = "";
-          document.getElementById("citySelect").value = "all";
-          renderCityQuickButtons();
-          loadLegalFacilitiesNear(pos.coords.latitude, pos.coords.longitude, "Your Real-Time GPS Location", 13);
-        },
-        () => {
-          if (!isAutoBoot) {
-            setMapStatus("GPS permission denied or unavailable. Select a Pakistani city or search any location above.");
-          }
-        },
-        { enableHighAccuracy: true, timeout: 7000 }
-      );
-    }
-
-    async function loadLegalFacilitiesNear(lat, lng, locationLabel, zoom = 13) {
-      mapRefCoords = { lat, lng, label: locationLabel };
-      initMap(lat, lng, zoom);
-
-      const listEl = document.getElementById("nearbyList");
-      listEl.innerHTML = `<p class="text-slate-500 animate-pulse-soft">Scanning 15 km around ${escapeHtml(locationLabel)} for Courts, Legal Offices, FIA Centers &amp; Police Stations...</p>`;
-      setMapStatus(`Scanning 15 km radius around ${locationLabel}...`);
-
-      // 1. Start with Verified Directory entries within 35 km (so major courts & FIA offices NEVER go missing)
-      const directoryMatches = VERIFIED_PAKISTAN_DIRECTORY
-        .map((d) => ({
-          ...d,
-          distance: haversineKm(lat, lng, d.lat, d.lng)
-        }))
-        .filter((d) => d.distance <= 35);
-
-      let osmPlaces = [];
-
-      // 2. Query OpenStreetMap Overpass API within 15 km radius (tags + name regex)
-      try {
-        const overpassQuery = `[out:json][timeout:14];(nwr["amenity"~"courthouse|police"](around:15000,${lat},${lng});nwr["office"~"lawyer|government"](around:15000,${lat},${lng});nwr["name"~"Court|Judicial|Katchery|High Court|Supreme Court|Bar|FIA|Legal|Tribunal|Ombudsman",i](around:15000,${lat},${lng}););out center 60;`;
-        const resp = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          body: overpassQuery
-        });
-
-        if (resp.ok) {
-          const json = await resp.json();
-          osmPlaces = (json.elements || [])
-            .map((el, idx) => {
-              const pLat = el.lat ?? el.center?.lat;
-              const pLon = el.lon ?? el.center?.lon;
-              if (!pLat || !pLon) return null;
-
-              const tags = el.tags || {};
-              const rawName = tags.name || tags["name:en"] || "";
-              const classified = classifyOsmElement(tags, rawName);
-              if (!classified) return null;
-
-              const displayName = rawName || `${classified.badge} (Mapped Location)`;
-              const addrParts = [tags["addr:street"], tags["addr:suburb"], tags["addr:city"]].filter(Boolean);
-              const address = addrParts.length > 0 ? addrParts.join(", ") : locationLabel;
-
-              return {
-                id: `osm-${el.type || "n"}-${el.id || idx}`,
-                name: displayName,
-                type: classified.type,
-                badge: classified.badge,
-                city: tags["addr:city"] || locationLabel,
-                address,
-                lat: pLat,
-                lng: pLon,
-                distance: haversineKm(lat, lng, pLat, pLon)
-              };
-            })
-            .filter(Boolean);
-        }
-      } catch (err) {
-        console.warn("Overpass API fallback triggered:", err);
-      }
-
-      // 3. Secondary Nominatim fallback if Overpass returned few courts/offices
-      if (osmPlaces.filter((p) => p.type === "court" || p.type === "legal").length === 0) {
-        try {
-          const delta = 0.14;
-          const viewbox = `${lng - delta},${lat + delta},${lng + delta},${lat - delta}`;
-          const nomQueries = [
-            { q: "court", type: "court", badge: "Court / Tribunal" },
-            { q: "lawyer", type: "legal", badge: "Legal Office" },
-            { q: "police station", type: "police", badge: "Police Station" }
-          ];
-          const nomResults = await Promise.all(
-            nomQueries.map(async (item) => {
-              const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=pk&q=${encodeURIComponent(item.q)}&viewbox=${viewbox}&bounded=1&limit=8`;
-              const r = await fetch(url);
-              if (!r.ok) return [];
-              const arr = await r.json();
-              return arr.map((p, idx) => {
-                const pLat = parseFloat(p.lat);
-                const pLon = parseFloat(p.lon);
-                return {
-                  id: `nom-${item.type}-${idx}-${pLat.toFixed(4)}`,
-                  name: p.display_name.split(",")[0],
-                  type: item.type,
-                  badge: item.badge,
-                  city: locationLabel,
-                  address: p.display_name.split(",").slice(0, 3).join(", "),
-                  lat: pLat,
-                  lng: pLon,
-                  distance: haversineKm(lat, lng, pLat, pLon)
-                };
-              });
-            })
-          );
-          osmPlaces = osmPlaces.concat(nomResults.flat());
-        } catch (err) {
-          console.warn("Nominatim search error:", err);
-        }
-      }
-
-      // 4. Merge Verified Directory + OSM Results & Deduplicate (Verified Directory gets priority)
-      const merged = [...directoryMatches, ...osmPlaces];
-      const deduped = [];
-      for (const item of merged) {
-        const isDuplicate = deduped.some((existing) => {
-          const distBetween = haversineKm(existing.lat, existing.lng, item.lat, item.lng);
-          const sameName = existing.name.toLowerCase().slice(0, 14) === item.name.toLowerCase().slice(0, 14);
-          return (distBetween < 0.2 && existing.type === item.type) || (sameName && distBetween < 1.0);
-        });
-        if (!isDuplicate) {
-          deduped.push(item);
-        }
-      }
-
-      // Sort: Courts & FIA/Legal Offices first among close matches, ordered by distance
-      deduped.sort((a, b) => a.distance - b.distance);
-      allLoadedPlaces = deduped;
-
-      if (allLoadedPlaces.length === 0) {
-        setMapStatus(`Centered at ${locationLabel}. No mapped facilities found within 15 km — try switching to "All Pakistan" or another nearby city.`);
-      } else {
-        const courtCount = allLoadedPlaces.filter((p) => p.type === "court").length;
-        const legalCount = allLoadedPlaces.filter((p) => p.type === "legal").length;
-        const policeCount = allLoadedPlaces.filter((p) => p.type === "police").length;
-        setMapStatus(`Near ${locationLabel}: Found ${courtCount} Courts/Tribunals, ${legalCount} FIA/Legal Offices & ${policeCount} Police Stations.`);
-      }
-
-      renderFilteredMapPlaces(true);
-    }
-
-    function renderFilteredMapPlaces(shouldFitBounds = true) {
-      if (typeof L === "undefined" || !mapMarkersLayer) return;
-      mapMarkersLayer.clearLayers();
-      markerRefsById = {};
-
-      const bounds = L.latLngBounds([]);
-
-      if (mapRefCoords) {
-        const refMarker = L.circleMarker([mapRefCoords.lat, mapRefCoords.lng], {
-          radius: 9,
-          color: "#064e3b",
-          fillColor: "#10b981",
-          fillOpacity: 0.9,
-          weight: 3
-        }).addTo(mapMarkersLayer);
-        refMarker.bindPopup(`<strong>${escapeHtml(mapRefCoords.label)}</strong>`);
-        bounds.extend([mapRefCoords.lat, mapRefCoords.lng]);
-      }
-
-      const filtered = activeCategoryFilter === "all"
-        ? allLoadedPlaces
-        : allLoadedPlaces.filter((p) => p.type === activeCategoryFilter);
-
-      document.getElementById("visiblePinsCount").textContent = `${filtered.length} location${filtered.length === 1 ? "" : "s"} shown`;
-
-      const listEl = document.getElementById("nearbyList");
-      if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="text-slate-500">No locations match this filter in the selected area. Click <strong>"All Locations"</strong> or switch cities.</p>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.slice(0, 45).map((p, idx) => {
-        const badgeClass =
-          p.type === "court"
-            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-            : p.type === "legal"
-            ? "bg-amber-100 text-amber-800 border-amber-200"
-            : "bg-rose-100 text-rose-800 border-rose-200";
-
-        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-        const locationLine = p.address || p.city || "Pakistan";
-
-        const marker = L.marker([p.lat, p.lng], {
-          icon: createColoredPinIcon(p.type)
-        }).addTo(mapMarkersLayer);
-
-        marker.bindPopup(`
-          <div style="min-width:190px;max-width:240px;line-height:1.4">
-            <span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;margin-bottom:4px;background:${p.type === "court" ? "#d1fae5;color:#065f46" : p.type === "legal" ? "#fef3c7;color:#92400e" : "#ffe4e6;color:#9f1239"}">
-              ${escapeHtml(p.badge)}
-            </span><br/>
-            <strong style="font-size:12px;color:#0f172a">${escapeHtml(p.name)}</strong><br/>
-            <span style="font-size:11px;color:#475569">${escapeHtml(locationLine)}${p.distance !== null ? ` • ${p.distance.toFixed(1)} km` : ""}</span><br/>
-            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;color:#047857;font-weight:700;font-size:11px;text-decoration:none">
-              Get Directions (Google Maps) &rarr;
-            </a>
-          </div>
-        `);
-
-        markerRefsById[p.id] = marker;
-        bounds.extend([p.lat, p.lng]);
-
-        return `
-          <div onclick="focusMapPlace('${escapeHtml(p.id)}', ${p.lat}, ${p.lng})" class="bg-white rounded-lg border border-slate-200 p-2.5 hover:border-emerald-400 cursor-pointer transition">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeClass}">${escapeHtml(p.badge)}</span>
-              ${p.distance !== null ? `<span class="text-[11px] font-semibold text-slate-500">${p.distance.toFixed(1)} km</span>` : `<span class="text-[11px] font-semibold text-slate-400">${escapeHtml(p.city || "")}</span>`}
-            </div>
-            <p class="font-bold text-slate-800 text-xs">${idx + 1}. ${escapeHtml(p.name)}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(locationLine)}</p>
-            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-block mt-1.5 text-[11px] font-semibold text-emerald-700 hover:underline">
-              Get Directions (Google Maps) &rarr;
-            </a>
-          </div>
-        `;
-      }).join("");
-
-      if (shouldFitBounds && bounds.isValid()) {
-        leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
-      }
-    }
-
-    function focusMapPlace(id, lat, lng) {
-      if (!leafletMap) return;
-      leafletMap.setView([lat, lng], 15, { animate: true });
-      const marker = markerRefsById[id];
-      if (marker) marker.openPopup();
-    }
-
-    // =========================================================================
-    // 7. BOOTSTRAP
-    // =========================================================================
-    document.addEventListener("DOMContentLoaded", () => {
-      setLanguage("en");
-      initAuth();
-      showAllPakistanDirectory();
-      // Immediately attempt real-time GPS zoom into user's city anywhere in Pakistan if allowed
-      findNearestByGPS(true);
-    });
-  </script>
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

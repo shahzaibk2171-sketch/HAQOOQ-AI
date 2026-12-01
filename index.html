@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#059669" />
+  <meta name="theme-color" content="#0B192C" />
   <meta name="description" content="HaqooqAI — Pakistani Legal Rights, Law Assistant & Official Application Generator" />
   <title>HaqooqAI — Pakistani Legal Rights &amp; Law Assistant</title>
 
@@ -14,7 +14,7 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <!-- Leaflet Map CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
@@ -24,7 +24,7 @@
 </head>
 <body>
 
-  <!-- Top Navigation Bar -->
+  <!-- Top Navigation Bar (Deep Royal Navy) -->
   <header class="navbar no-print">
     <div class="container navbar-inner">
       <a href="#" class="brand">
@@ -36,7 +36,7 @@
         </span>
         <div>
           <div class="brand-title">Haqooq<span>AI</span> <span class="brand-tag">PK LAW</span></div>
-          <p id="logoSubtitle" class="brand-sub">Pakistani Legal Rights Assistant</p>
+          <p id="logoSubtitle" class="brand-sub">Pakistani Legal Rights &amp; Law Assistant</p>
         </div>
       </a>
 
@@ -46,14 +46,14 @@
           <button type="button" id="langUrBtn" class="lang-btn" onclick="setLanguage('roman_urdu')">Roman Urdu</button>
         </div>
 
-        <button type="button" id="helplinesBtn" class="btn btn-outline-danger" onclick="openModal('helplinesModal')">
+        <button type="button" id="helplinesBtn" class="btn btn-gold-outline" onclick="openHelplinesModal()">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
           </svg>
-          <span id="helplinesBtnLabel">Helplines</span>
+          <span id="helplinesBtnLabel">Helplines Directory (18+)</span>
         </button>
 
-        <button type="button" id="getAppBtn" class="btn btn-primary" onclick="openModal('getAppModal')">
+        <button type="button" id="getAppBtn" class="btn btn-emerald" onclick="openModal('getAppModal')">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
           </svg>
@@ -64,17 +64,35 @@
   </header>
 
   <main class="main-content">
-    <!-- Hero & Legal Issue Analyzer -->
+    <!-- High-Prestige Hero Showcase Banner -->
     <section class="hero-section no-print">
       <div class="container hero-container">
         <div class="hero-header">
-          <span id="heroBadge" class="gold-pill">Constitution 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Rent &amp; Labour Laws</span>
-          <h1 id="heroTitle">Know Your Legal Rights in Pakistan</h1>
-          <p id="heroSubtitle">Describe any legal problem in English or Roman Urdu. Receive exact Pakistani laws, constitutional protections, step-by-step action, and an official A4 application PDF.</p>
+          <div class="hero-eyebrow">
+            <span class="pulse-dot"></span>
+            <span id="heroEyebrow">ISLAMIC REPUBLIC OF PAKISTAN • CITIZEN LEGAL INTELLIGENCE</span>
+          </div>
+          <h1 id="heroTitle">Authoritative Pakistani Legal Guidance &amp; Official Applications</h1>
+          <p id="heroSubtitle">Describe your legal situation in everyday English or Roman Urdu. Verify applicable Pakistani laws, constitutional rights, practical steps, and generate an official A4 application PDF.</p>
+
+          <!-- Trust Badges Showcase -->
+          <div class="trust-badges" aria-label="Verified Pakistani Legal Frameworks">
+            <span class="trust-badge"><span class="trust-dot gold"></span><span id="tbConstitution">Constitution of Pakistan 1973</span></span>
+            <span class="trust-badge"><span class="trust-dot emerald"></span><span id="tbPpcCrpc">PPC &amp; CrPC</span></span>
+            <span class="trust-badge"><span class="trust-dot gold"></span><span id="tbPeca">PECA Cyber Law</span></span>
+            <span class="trust-badge"><span class="trust-dot emerald"></span><span id="tbDraft">Instant A4 Legal Draft</span></span>
+          </div>
         </div>
 
-        <div class="card analyzer-card">
-          <label for="issueInput" id="inputLabel" class="field-label">Describe your legal problem</label>
+        <!-- Elevated Bento Analyzer Card -->
+        <div class="bento-card analyzer-card">
+          <div class="analyzer-top-bar">
+            <label for="issueInput" id="inputLabel" class="field-label">Describe your legal problem</label>
+            <button type="button" class="quick-helpline-link" onclick="openHelplinesModal()">
+              <span id="heroHelplineQuickText">Emergency? Open Helplines Directory (18+) &rarr;</span>
+            </button>
+          </div>
+
           <textarea
             id="issueInput"
             rows="4"
@@ -83,7 +101,7 @@
           ></textarea>
 
           <div class="chips-block">
-            <span id="chipsLabel" class="chips-label">Quick Scenarios (Tap to try)</span>
+            <span id="chipsLabel" class="chips-label">Quick Legal Scenarios (Tap to autofill)</span>
             <div id="chipsContainer" class="chips-list"></div>
           </div>
 
@@ -92,9 +110,9 @@
               <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z" />
               </svg>
-              <span id="inputHintText">Confidential guidance under verified Pakistani statutes.</span>
+              <span id="inputHintText">Confidential guidance grounded in verified Pakistani statutes.</span>
             </p>
-            <button type="button" id="analyzeBtn" class="btn btn-primary btn-lg" onclick="analyzeIssue()">
+            <button type="button" id="analyzeBtn" class="btn btn-gold btn-lg" onclick="analyzeIssue()">
               <svg id="analyzeIcon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
               </svg>
@@ -113,7 +131,7 @@
 
     <!-- Loading Skeleton -->
     <section id="loadingSection" class="container hidden no-print">
-      <div class="card skeleton-card">
+      <div class="bento-card skeleton-card">
         <div class="skeleton-line w-60"></div>
         <div class="skeleton-grid">
           <div class="skeleton-box"></div>
@@ -124,13 +142,13 @@
       </div>
     </section>
 
-    <!-- Structured Legal Guidance Results -->
+    <!-- Structured Legal Analysis Bento Cards -->
     <section id="resultsSection" class="container results-section hidden">
       <!-- Summary Banner -->
-      <div class="card summary-card no-print">
+      <div class="bento-card summary-card no-print">
         <div class="summary-top">
           <div>
-            <span id="resSummaryBadge" class="emerald-badge">Legal Assessment</span>
+            <span id="resSummaryBadge" class="gold-badge">Legal Assessment</span>
             <h2 id="resSummary" class="summary-title"></h2>
           </div>
           <button type="button" class="btn btn-whatsapp" onclick="shareWhatsApp()">
@@ -142,37 +160,37 @@
         </div>
       </div>
 
-      <!-- Applicable Laws -->
-      <div class="card no-print">
+      <!-- Applicable Laws (Navy Left Border) -->
+      <div class="bento-card border-left-navy no-print">
         <div class="card-heading">
-          <span class="icon-badge emerald">§</span>
+          <span class="icon-badge navy">§</span>
           <h3 id="secLawsTitle">Applicable Pakistani Laws</h3>
         </div>
         <div id="resLaws" class="laws-grid"></div>
       </div>
 
-      <!-- Constitutional Rights + Penalty & Forum Grid -->
+      <!-- Constitutional Rights (Emerald Left Border) + Penalty & Forum Bento -->
       <div class="two-col-grid no-print">
-        <div class="card">
+        <div class="bento-card border-left-emerald">
           <div class="card-heading">
-            <span class="icon-badge gold">★</span>
+            <span class="icon-badge emerald">★</span>
             <h3 id="secRightsTitle">Your Constitutional Rights</h3>
           </div>
           <div id="resRights" class="rights-list"></div>
         </div>
 
         <div class="stack-col">
-          <div class="card">
+          <div class="bento-card border-left-navy">
             <div class="card-heading">
-              <span class="icon-badge emerald">⚖</span>
+              <span class="icon-badge navy">⚖</span>
               <h3 id="secPenaltyTitle">Penalty, Fine &amp; Bail Status</h3>
             </div>
             <div id="resPenalty" class="detail-body"></div>
           </div>
 
-          <div class="card">
+          <div class="bento-card border-left-emerald">
             <div class="card-heading">
-              <span class="icon-badge slate">🏛</span>
+              <span class="icon-badge emerald">🏛</span>
               <h3 id="secForumTitle">Nearest Relevant Authority / Forum</h3>
             </div>
             <div id="resForum" class="detail-body"></div>
@@ -180,30 +198,31 @@
         </div>
       </div>
 
-      <!-- Step-by-Step Action Plan -->
-      <div class="card no-print">
+      <!-- Step-by-Step Action Plan (Gold Left Border) -->
+      <div class="bento-card border-left-gold no-print">
         <div class="card-heading">
-          <span class="icon-badge emerald">✓</span>
+          <span class="icon-badge gold">✓</span>
           <h3 id="secStepsTitle">Step-by-Step Action Plan</h3>
         </div>
         <ol id="resSteps" class="steps-list"></ol>
       </div>
 
-      <!-- 1-Click Official Legal Application A4 PDF Generator & Print -->
-      <div class="card application-builder-card">
+      <!-- Authentic A4 Paper-Styled Legal Application Generator -->
+      <div class="bento-card application-builder-card">
         <div class="builder-header no-print">
           <div>
+            <span class="emerald-badge">A4 Court &amp; Authority Format</span>
             <h3 id="secDraftTitle">Official Legal Application A4 Generator</h3>
-            <p id="secDraftSubtitle">Fill in your details below to personalize the formal court/police/FIA application, then download as an A4 PDF or print.</p>
+            <p id="secDraftSubtitle">Enter your particulars below to personalize the formal application, edit if needed, and download an official A4 PDF or print.</p>
           </div>
           <div class="builder-actions">
             <button type="button" class="btn btn-secondary" onclick="copyDraft()">
               <span id="copyDraftBtnText">Copy Draft</span>
             </button>
-            <button type="button" id="downloadPdfBtn" class="btn btn-primary" onclick="downloadOfficialPDF()">
+            <button type="button" id="downloadPdfBtn" class="btn btn-emerald" onclick="downloadOfficialPDF()">
               <span id="downloadPdfBtnText">Download Official PDF</span>
             </button>
-            <button type="button" class="btn btn-dark" onclick="window.print()">
+            <button type="button" class="btn btn-navy" onclick="window.print()">
               <span id="printAppBtnText">Print Application</span>
             </button>
           </div>
@@ -233,23 +252,23 @@
           </div>
         </div>
 
-        <!-- Crisp A4 Paper Preview -->
+        <!-- Authentic A4 Paper Preview -->
         <div class="a4-preview-wrapper">
           <div id="applicationPaper" class="a4-paper">
             <div class="a4-header">
               <div class="a4-emblem">FORMAL LEGAL APPLICATION — ISLAMIC REPUBLIC OF PAKISTAN</div>
               <div class="a4-meta-row">
-                <span><strong>Place:</strong> <span id="paperApplicantCity">[City / Court]</span></span>
+                <span><strong>Place / Forum:</strong> <span id="paperApplicantCity">[City / Court]</span></span>
                 <span><strong>Date:</strong> <span id="paperDate"></span></span>
               </div>
             </div>
             <div id="paperBody" class="a4-body" contenteditable="true" spellcheck="false"></div>
             <div class="a4-signature">
-              <p><strong>Submitted by:</strong></p>
+              <p><strong>Submitted by (Applicant):</strong></p>
               <p id="paperApplicantName">[Your Name]</p>
               <p><strong>CNIC:</strong> <span id="paperApplicantCnic">[CNIC]</span></p>
               <p><strong>Contact:</strong> <span id="paperApplicantPhone">[Phone]</span></p>
-              <p class="a4-sig-line">Signature / Thumb Impression: ________________________</p>
+              <p class="a4-sig-line">Signature / Thumb Impression: ____________________________</p>
             </div>
           </div>
         </div>
@@ -258,14 +277,14 @@
 
     <!-- Interactive Pakistan Courts, FIA & Police Map -->
     <section class="container map-section no-print">
-      <div class="card">
+      <div class="bento-card">
         <div class="map-top">
           <div>
             <span class="gold-badge">All-Pakistan OpenStreetMap + Verified Directory</span>
             <h2 id="mapTitle">Nearest Authority, Court, FIA / NCCIA &amp; Police Station</h2>
             <p id="mapSubtitle">Locate High Courts, District Courts, Bar Offices, FIA Cyber Crime Wings, and Police Stations across Pakistan.</p>
           </div>
-          <button type="button" id="findCourtBtn" class="btn btn-primary" onclick="findNearestByGPS(false)">
+          <button type="button" id="findCourtBtn" class="btn btn-navy" onclick="findNearestByGPS(false)">
             <span id="findCourtBtnText">Use My GPS Location</span>
           </button>
         </div>
@@ -287,7 +306,7 @@
             </select>
             <form class="search-form" onsubmit="searchPakistanLocation(event)">
               <input id="locationSearchInput" type="text" class="text-input" placeholder="Search any city or area in Pakistan..." />
-              <button type="submit" id="locationSearchBtn" class="btn btn-dark">Search</button>
+              <button type="submit" id="locationSearchBtn" class="btn btn-emerald">Search</button>
             </form>
           </div>
           <div id="cityQuickButtons" class="quick-cities"></div>
@@ -320,49 +339,36 @@
   <footer class="footer no-print">
     <div class="container footer-inner">
       <p id="disclaimerText" class="disclaimer">Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings.</p>
-      <p class="copyright">HaqooqAI • Flagship Pakistani Legal-Tech PWA • OpenStreetMap &amp; Pakistani Statutory Framework</p>
+      <p class="copyright">HaqooqAI • Sovereign Legal-Tech PWA for Pakistan • OpenStreetMap &amp; Statutory Framework</p>
     </div>
   </footer>
 
-  <!-- Emergency Legal Helplines Modal -->
+  <!-- Comprehensive All-Pakistan Legal & Emergency Helplines Modal (18+ Official Numbers) -->
   <div id="helplinesModal" class="modal-overlay hidden no-print" onclick="backdropClose(event, 'helplinesModal')">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helplinesModalTitle">
-      <div class="modal-header">
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="helplinesModalTitle">
+      <div class="modal-header modal-header-navy">
         <div>
-          <h3 id="helplinesModalTitle">Emergency Legal Helplines (Pakistan)</h3>
-          <p class="modal-sub">Tap any toll-free or official helpline to call immediately</p>
+          <span class="gold-badge">19 Official Pakistan Helplines</span>
+          <h3 id="helplinesModalTitle">All-Pakistan Legal &amp; Emergency Helplines Directory</h3>
+          <p class="modal-sub">Search by number, department, or issue and tap Call Now for instant dialing</p>
         </div>
-        <button type="button" class="modal-close" onclick="closeModal('helplinesModal')" aria-label="Close">&times;</button>
+        <button type="button" class="modal-close light" onclick="closeModal('helplinesModal')" aria-label="Close">&times;</button>
       </div>
-      <div class="modal-body helplines-grid">
-        <a href="tel:15" class="helpline-tile">
-          <span class="helpline-num">15</span>
-          <div>
-            <strong>Police Emergency</strong>
-            <span>Crime reporting, theft, immediate threat &amp; FIR assistance</span>
-          </div>
-        </a>
-        <a href="tel:1991" class="helpline-tile">
-          <span class="helpline-num">1991</span>
-          <div>
-            <strong>FIA Cyber Crime / NCCIA</strong>
-            <span>PECA 2016 online fraud, hacking, blackmail &amp; harassment</span>
-          </div>
-        </a>
-        <a href="tel:1099" class="helpline-tile">
-          <span class="helpline-num">1099</span>
-          <div>
-            <strong>Human Rights Helpline</strong>
-            <span>Ministry of Human Rights — legal aid &amp; rights violations</span>
-          </div>
-        </a>
-        <a href="tel:1122" class="helpline-tile">
-          <span class="helpline-num">1122</span>
-          <div>
-            <strong>Rescue 1122</strong>
-            <span>Medical, fire &amp; life-saving emergency response</span>
-          </div>
-        </a>
+
+      <div class="modal-body helpline-directory-body">
+        <div class="helpline-controls">
+          <input
+            id="helplineSearchInput"
+            type="text"
+            class="text-input"
+            placeholder="Search helpline (e.g. FIA, 1991, cyber, women, gas, ombudsman, 15)..."
+            oninput="renderHelplineDirectory()"
+          />
+          <div id="helplineCategoryPills" class="filter-pills"></div>
+        </div>
+
+        <div id="helplineDirectoryCount" class="helpline-count"></div>
+        <div id="helplinesDirectoryGrid" class="helplines-directory-grid"></div>
       </div>
     </div>
   </div>
@@ -370,18 +376,18 @@
   <!-- Get App Modal (PWA Install + APK Download) -->
   <div id="getAppModal" class="modal-overlay hidden no-print" onclick="backdropClose(event, 'getAppModal')">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="getAppModalTitle">
-      <div class="modal-header">
+      <div class="modal-header modal-header-navy">
         <div>
           <h3 id="getAppModalTitle">Get HaqooqAI Mobile App</h3>
           <p class="modal-sub">Install instantly on Android, iOS, or Desktop</p>
         </div>
-        <button type="button" class="modal-close" onclick="closeModal('getAppModal')" aria-label="Close">&times;</button>
+        <button type="button" class="modal-close light" onclick="closeModal('getAppModal')" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body app-modal-body">
         <div class="app-option">
           <span class="emerald-badge">1-Tap Web App (PWA)</span>
           <p>Lightweight, fast, offline-ready legal assistant directly from your browser.</p>
-          <button type="button" id="pwaInstallBtn" class="btn btn-primary full-width" onclick="triggerPWAInstall()">
+          <button type="button" id="pwaInstallBtn" class="btn btn-emerald full-width" onclick="triggerPWAInstall()">
             Install HaqooqAI App
           </button>
           <p id="pwaInstallStatus" class="pwa-status"></p>
@@ -392,7 +398,7 @@
         <div class="app-option">
           <span class="gold-badge">Android Package (.APK)</span>
           <p>Download the standalone Android APK directly to your phone.</p>
-          <a href="./HaqooqAI.apk" download="HaqooqAI.apk" class="btn btn-dark full-width">
+          <a href="./HaqooqAI.apk" download="HaqooqAI.apk" class="btn btn-navy full-width">
             Download HaqooqAI.apk
           </a>
         </div>

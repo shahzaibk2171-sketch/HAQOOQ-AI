@@ -1,5 +1,5 @@
 // ============================================================================
-// HaqooqAI Frontend Controller (PWA + Legal Analyzer + Map + A4 PDF Export)
+// HaqooqAI Frontend Controller (PWA + Legal Analyzer + Helplines + Map + PDF)
 // ============================================================================
 let currentLang = "en";
 let currentAnalysis = null;
@@ -13,6 +13,49 @@ let activeCityKey = "all";
 let activeCategoryFilter = "all";
 let allLoadedPlaces = [];
 let markerRefsById = {};
+
+// Helplines Directory State
+let activeHelplineCat = "all";
+
+const HELPLINES_DIRECTORY = [
+  // Police & Rescue
+  { number: "15", category: "police", categoryLabel: "Police & Rescue", title: "Police Madadgar", desc: "Immediate emergency police response for crime, theft, threats, and FIR assistance.", hours: "24/7", jurisdiction: "Nationwide" },
+  { number: "1122", category: "police", categoryLabel: "Police & Rescue", title: "Rescue 1122 Emergency", desc: "Emergency ambulance, fire brigade, road accident, and disaster rescue services.", hours: "24/7", jurisdiction: "Provincial / Nationwide" },
+  { number: "911", category: "police", categoryLabel: "Police & Rescue", title: "PEHEL-911 National Emergency", desc: "Unified national emergency helpline routing urgent calls across police, rescue, and fire agencies.", hours: "24/7", jurisdiction: "All Pakistan" },
+  { number: "130", category: "police", categoryLabel: "Police & Rescue", title: "Motorway Police (NHMP)", desc: "Emergency breakdown, accident, and highway crime reporting on National Highways & Motorways.", hours: "24/7", jurisdiction: "Highways & Motorways" },
+
+  // Cyber Crime & Financial Fraud
+  { number: "1991", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA / NCCIA Cyber Crime Wing", desc: "Report PECA 2016 cybercrime, online harassment, fake profiles, hacking, and digital blackmail.", hours: "24/7", jurisdiction: "All Pakistan" },
+  { number: "051-9106384", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA Cyber Crime HQ (NR3C)", desc: "Central FIA / NCCIA Cyber Crime complaint inquiry and case follow-up desk.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Islamabad HQ / Nationwide" },
+  { number: "0800-55055", category: "cyber", categoryLabel: "Cyber & Fraud", title: "Banking & Telecom Scam Helpline", desc: "Toll-free PTA/telecom scam reporting & fraudulent SIM/IMEI blocking for OTP and JazzCash/bank scams.", hours: "9 AM–9 PM (7 Days)", jurisdiction: "Nationwide" },
+  { number: "021-111-727-273", category: "cyber", categoryLabel: "Cyber & Fraud", title: "SBP Banking Fraud & Consumer Desk", desc: "State Bank of Pakistan consumer protection desk for unauthorized bank transfers and card disputes.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide" },
+
+  // Women, Child & Human Rights
+  { number: "1099", category: "rights", categoryLabel: "Women, Child & Rights", title: "Ministry of Human Rights Free Legal Advice", desc: "Free legal advice, human rights violation reporting, and citizen legal aid referrals.", hours: "24/7 Hotline", jurisdiction: "Nationwide" },
+  { number: "1094", category: "rights", categoryLabel: "Women, Child & Rights", title: "Sindh Women & Legal Aid Helpline", desc: "Support for women facing domestic violence, harassment, forced marriage, and legal aid needs.", hours: "24/7", jurisdiction: "Sindh Province" },
+  { number: "1043", category: "rights", categoryLabel: "Women, Child & Rights", title: "Punjab Women Protection Helpline (PCSW)", desc: "Legal guidance, shelter referral, and protection against domestic abuse and workplace harassment.", hours: "24/7", jurisdiction: "Punjab Province" },
+  { number: "1121", category: "rights", categoryLabel: "Women, Child & Rights", title: "Zainab Alert / Child Protection Helpline", desc: "Immediate reporting of missing, abducted, or abused children under Zainab Alert Act 2020.", hours: "24/7", jurisdiction: "Nationwide" },
+  { number: "1098", category: "rights", categoryLabel: "Women, Child & Rights", title: "Madadgaar National Helpline", desc: "Crisis counseling, legal guidance, and emergency support for women and children in distress.", hours: "24/7", jurisdiction: "Nationwide" },
+
+  // Ombudsman & Anti-Corruption
+  { number: "1055", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Wafaqi Mohtasib (Federal Ombudsman)", desc: "Free complaints against federal bodies (NADRA, WAPDA, SNGPL, Passport Office, Pakistan Post).", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide (Federal)" },
+  { number: "1020", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Provincial Ombudsman Sindh", desc: "Maladministration complaints against Sindh provincial government departments and authorities.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Sindh Province" },
+  { number: "0800-00100", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Anti-Corruption Helpline", desc: "Report bribery, extortion, illegal gratification, or abuse of authority by public officials.", hours: "Office Hours / 24/7 Log", jurisdiction: "Provincial / Nationwide" },
+  { number: "1056", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Federal Tax Ombudsman / Facilitation", desc: "Complaints regarding FBR tax maladministration, delayed refunds, and Ombudsman public facilitation.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide (Federal)" },
+
+  // Consumer & Public Utilities
+  { number: "0800-00800", category: "utilities", categoryLabel: "Consumer & Utilities", title: "NEPRA Power Complaints Helpline", desc: "Escalate unresolved electricity overbilling, defective meters, and DISCO/K-Electric grievances.", hours: "Office Hours", jurisdiction: "Nationwide" },
+  { number: "1199", category: "utilities", categoryLabel: "Consumer & Utilities", title: "Sui Gas Emergency Helpline", desc: "Urgent reporting of gas leaks, pipeline hazards, pressure drops, and emergency shutdowns.", hours: "24/7", jurisdiction: "Nationwide (SNGPL / SSGC)" }
+];
+
+const HELPLINE_CATEGORIES = [
+  { key: "all", label: "All (19)" },
+  { key: "police", label: "Police & Rescue" },
+  { key: "cyber", label: "Cyber & Fraud" },
+  { key: "rights", label: "Women, Child & Rights" },
+  { key: "ombudsman", label: "Ombudsman & Anti-Corruption" },
+  { key: "utilities", label: "Consumer & Utilities" }
+];
 
 const PAKISTAN_CITIES = {
   all: { name: "All Pakistan", lat: 30.3753, lng: 69.3451, zoom: 5 },
@@ -83,16 +126,21 @@ const QUICK_SCENARIOS = [
 
 const UI_TEXT = {
   en: {
-    logoSubtitle: "Pakistani Legal Rights Assistant",
-    helplinesBtnLabel: "Helplines",
+    logoSubtitle: "Pakistani Legal Rights & Law Assistant",
+    helplinesBtnLabel: "Helplines Directory (18+)",
     getAppBtnLabel: "Get App",
-    heroBadge: "Constitution 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Rent & Labour Laws",
-    heroTitle: "Know Your Legal Rights in Pakistan",
-    heroSubtitle: "Describe any legal problem in English or Roman Urdu. Receive exact Pakistani laws, constitutional protections, step-by-step action, and an official A4 application PDF.",
+    heroEyebrow: "ISLAMIC REPUBLIC OF PAKISTAN • CITIZEN LEGAL INTELLIGENCE",
+    heroTitle: "Authoritative Pakistani Legal Guidance & Official Applications",
+    heroSubtitle: "Describe your legal situation in everyday English or Roman Urdu. Verify applicable Pakistani laws, constitutional rights, practical steps, and generate an official A4 application PDF.",
+    tbConstitution: "Constitution of Pakistan 1973",
+    tbPpcCrpc: "PPC & CrPC",
+    tbPeca: "PECA Cyber Law",
+    tbDraft: "Instant A4 Legal Draft",
     inputLabel: "Describe your legal problem",
+    heroHelplineQuickText: "Emergency? Open Helplines Directory (18+) →",
     inputPlaceholder: "Example: Police is refusing to register my FIR, or someone scammed Rs. 50,000 from my JazzCash account...",
-    chipsLabel: "Quick Scenarios (Tap to try)",
-    inputHintText: "Confidential guidance under verified Pakistani statutes.",
+    chipsLabel: "Quick Legal Scenarios (Tap to autofill)",
+    inputHintText: "Confidential guidance grounded in verified Pakistani statutes.",
     analyzeBtnText: "Analyze Legal Rights",
     loadingText: "Verifying Pakistani Constitution 1973, PPC 1860, CrPC 1898 & PECA 2016...",
     resSummaryBadge: "Legal Assessment",
@@ -103,7 +151,7 @@ const UI_TEXT = {
     secForumTitle: "Nearest Relevant Authority / Forum",
     secStepsTitle: "Step-by-Step Action Plan",
     secDraftTitle: "Official Legal Application A4 Generator",
-    secDraftSubtitle: "Fill in your details below to personalize the formal court/police/FIA application, then download as an A4 PDF or print.",
+    secDraftSubtitle: "Enter your particulars below to personalize the formal application, edit if needed, and download an official A4 PDF or print.",
     copyDraftBtnText: "Copy Draft",
     downloadPdfBtnText: "Download Official PDF",
     printAppBtnText: "Print Application",
@@ -114,14 +162,19 @@ const UI_TEXT = {
   },
   roman_urdu: {
     logoSubtitle: "Pakistani Qanooni Haqooq Assistant",
-    helplinesBtnLabel: "Helplines",
+    helplinesBtnLabel: "Helplines Directory (18+)",
     getAppBtnLabel: "App Hasil Karein",
-    heroBadge: "Aaeen-e-Pakistan 1973 • PPC 1860 • CrPC 1898 • PECA 2016 • Rent & Labour Laws",
-    heroTitle: "Pakistan Mein Apne Qanooni Haqooq Janein",
-    heroSubtitle: "Apna masla English ya Roman Urdu mein likhein. Mutalliqa Pakistani qawaneen, aaeeni haqooq, amli iqdamat aur tayyar A4 darkhwast PDF hasil karein.",
+    heroEyebrow: "ISLAMI JAMHOORIA PAKISTAN • CITIZEN LEGAL INTELLIGENCE",
+    heroTitle: "Pakistan Mein Mustanad Qanooni Rehnumai aur Tayyar Darkhwast",
+    heroSubtitle: "Apna masla English ya Roman Urdu mein likhein. Mutalliqa Pakistani qawaneen, aaeeni haqooq, amli iqdamat aur official A4 darkhwast PDF hasil karein.",
+    tbConstitution: "Aaeen-e-Pakistan 1973",
+    tbPpcCrpc: "PPC aur CrPC",
+    tbPeca: "PECA Cyber Law",
+    tbDraft: "Fori A4 Legal Draft",
     inputLabel: "Apna qanooni masla yahan likhein",
+    heroHelplineQuickText: "Emergency? Helplines Directory (18+) Kholein →",
     inputPlaceholder: "Misal: Thana FIR darj nahi kar raha, ya kisi ne JazzCash se Rs. 50,000 ka online fraud kiya hai...",
-    chipsLabel: "Aam Masail (Click kar ke azmayein)",
+    chipsLabel: "Aam Qanooni Masail (Click kar ke azmayein)",
     inputHintText: "Aap ki maloomat mehfooz hain aur mustanad Pakistani qawaneen par mabni hain.",
     analyzeBtnText: "Qanooni Mashwara Hasil Karein",
     loadingText: "Aaeen-e-Pakistan 1973, PPC 1860, CrPC 1898 aur PECA 2016 ka jaiza liya ja raha hai...",
@@ -185,8 +238,7 @@ function setLanguage(lang) {
 }
 
 function renderScenarioChips() {
-  const container = document.getElementById("chipsContainer");
-  container.innerHTML = QUICK_SCENARIOS.map(
+  document.getElementById("chipsContainer").innerHTML = QUICK_SCENARIOS.map(
     (item, idx) => `<button type="button" class="chip-btn" onclick="selectScenario(${idx})">${escapeHtml(item.label)}</button>`
   ).join("");
 }
@@ -197,6 +249,75 @@ function selectScenario(idx) {
   const input = document.getElementById("issueInput");
   input.value = currentLang === "roman_urdu" ? item.roman_urdu : item.en;
   input.focus();
+}
+
+// ============================================================================
+// Comprehensive Helplines Directory Modal (18+ Official Numbers)
+// ============================================================================
+function openHelplinesModal() {
+  openModal("helplinesModal");
+  renderHelplinePills();
+  renderHelplineDirectory();
+}
+
+function setHelplineCategory(catKey) {
+  activeHelplineCat = catKey;
+  renderHelplinePills();
+  renderHelplineDirectory();
+}
+
+function renderHelplinePills() {
+  const container = document.getElementById("helplineCategoryPills");
+  container.innerHTML = HELPLINE_CATEGORIES.map((c) => `
+    <button type="button" class="filter-pill ${c.key === activeHelplineCat ? "active" : ""}" onclick="setHelplineCategory('${c.key}')">
+      ${escapeHtml(c.label)}
+    </button>
+  `).join("");
+}
+
+function renderHelplineDirectory() {
+  const q = (document.getElementById("helplineSearchInput")?.value || "").trim().toLowerCase();
+  const filtered = HELPLINES_DIRECTORY.filter((item) => {
+    const matchesCat = activeHelplineCat === "all" || item.category === activeHelplineCat;
+    if (!matchesCat) return false;
+    if (!q) return true;
+    const haystack = `${item.number} ${item.title} ${item.desc} ${item.categoryLabel} ${item.jurisdiction}`.toLowerCase();
+    return haystack.includes(q);
+  });
+
+  document.getElementById("helplineDirectoryCount").textContent =
+    `Showing ${filtered.length} of ${HELPLINES_DIRECTORY.length} verified Pakistani helplines`;
+
+  const grid = document.getElementById("helplinesDirectoryGrid");
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="bento-card">No helplines match "${escapeHtml(q)}". Try another keyword or select "All (19)".</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((h) => {
+    const cleanTel = h.number.replace(/[^0-9+]/g, "");
+    return `
+      <article class="helpline-card">
+        <div>
+          <div class="helpline-card-top">
+            <span class="helpline-dial">${escapeHtml(h.number)}</span>
+            <span class="helpline-cat-tag">${escapeHtml(h.categoryLabel)}</span>
+          </div>
+          <h4>${escapeHtml(h.title)}</h4>
+          <p class="helpline-desc">${escapeHtml(h.desc)}</p>
+        </div>
+        <div>
+          <div class="helpline-meta">
+            <span>Hours: ${escapeHtml(h.hours)}</span>
+            <span>Jurisdiction: ${escapeHtml(h.jurisdiction)}</span>
+          </div>
+          <a href="tel:${escapeHtml(cleanTel)}" class="btn btn-emerald full-width" style="margin-top:10px;">
+            Call Now (${escapeHtml(h.number)})
+          </a>
+        </div>
+      </article>
+    `;
+  }).join("");
 }
 
 // ============================================================================
@@ -305,18 +426,16 @@ function renderResults(result) {
   const safe = result && typeof result === "object" ? result : {};
   document.getElementById("resSummary").textContent = safe.issue_summary || "Legal Assessment";
 
-  // Applicable Laws
   const laws = Array.isArray(safe.applicable_laws) ? safe.applicable_laws : [];
   document.getElementById("resLaws").innerHTML = laws.length
     ? laws.map((l) => `
       <div class="law-item">
-        <span class="emerald-badge">${escapeHtml(l?.code || "Statute")}</span>
+        <span class="navy-code-badge">${escapeHtml(l?.code || "Statute")}</span>
         <h4>${escapeHtml(l?.title || "")}</h4>
         <p>${escapeHtml(l?.explanation || "")}</p>
       </div>`).join("")
     : `<p>No specific statutory sections returned.</p>`;
 
-  // Constitutional Rights (highlights any Constitutional articles + core citizen safeguards)
   const constitutionalItems = laws
     .filter((l) => /constitution|article\s+\d+/i.test(`${l?.code || ""} ${l?.title || ""}`))
     .map((l) => ({ title: `${l.code} — ${l.title}`, text: l.explanation }));
@@ -340,7 +459,6 @@ function renderResults(result) {
       <span>${escapeHtml(r.text)}</span>
     </div>`).join("");
 
-  // Penalty & Bail
   const pb = safe.penalty_and_bail;
   const penaltyEl = document.getElementById("resPenalty");
   if (pb && typeof pb === "object") {
@@ -354,13 +472,11 @@ function renderResults(result) {
     penaltyEl.textContent = pb || "Consult a registered Advocate regarding penalty and bail.";
   }
 
-  // Recommended Forum
   const rf = safe.recommended_forum;
   document.getElementById("resForum").innerHTML = typeof rf === "object"
     ? `<strong>${escapeHtml(rf.authority || rf.name || "")}</strong><div>${escapeHtml(rf.details || rf.explanation || "")}</div>`
     : `<strong>${escapeHtml(rf || "")}</strong>`;
 
-  // Steps
   const steps = Array.isArray(safe.step_by_step_action) ? safe.step_by_step_action : [];
   document.getElementById("resSteps").innerHTML = steps.map((s, idx) => `
     <li class="step-item">
@@ -471,8 +587,8 @@ function initMap(lat, lng, zoom = 5) {
 }
 
 function createPinIcon(type) {
-  const color = type === "court" ? "#059669" : type === "legal" ? "#d97706" : "#dc2626";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 28 36"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 21 13 21s13-11.4 13-21C27 6.8 21.2 1 14 1z" fill="${color}" stroke="#0f172a" stroke-width="1.5"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
+  const color = type === "court" ? "#0B192C" : type === "legal" ? "#D97706" : "#DC2626";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 28 36"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 21 13 21s13-11.4 13-21C27 6.8 21.2 1 14 1z" fill="${color}" stroke="#ffffff" stroke-width="1.6"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
   return L.divIcon({ className: "", html: svg, iconSize: [26, 34], iconAnchor: [13, 33], popupAnchor: [0, -30] });
 }
 
@@ -617,7 +733,7 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
         };
       }).filter(Boolean);
     }
-  } catch { /* silent fallback to verified directory */ }
+  } catch { /* fallback to directory */ }
 
   const merged = [...dirMatches, ...osmPlaces];
   const deduped = [];
@@ -639,7 +755,7 @@ function renderFilteredMapPlaces(shouldFit = true) {
   const bounds = L.latLngBounds([]);
 
   if (mapRefCoords) {
-    L.circleMarker([mapRefCoords.lat, mapRefCoords.lng], { radius: 8, color: "#047857", fillColor: "#10b981", fillOpacity: 0.9, weight: 2 })
+    L.circleMarker([mapRefCoords.lat, mapRefCoords.lng], { radius: 8, color: "#0B192C", fillColor: "#059669", fillOpacity: 0.9, weight: 2 })
       .addTo(mapMarkersLayer)
       .bindPopup(`<strong>${escapeHtml(mapRefCoords.label)}</strong>`);
     bounds.extend([mapRefCoords.lat, mapRefCoords.lng]);
@@ -659,9 +775,9 @@ function renderFilteredMapPlaces(shouldFit = true) {
 
   listEl.innerHTML = list.slice(0, 40).map((p, idx) => {
     const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
-    const badgeCls = p.type === "legal" ? "gold-badge" : "emerald-badge";
+    const badgeCls = p.type === "legal" ? "gold-badge" : p.type === "court" ? "navy-code-badge" : "emerald-badge";
     const marker = L.marker([p.lat, p.lng], { icon: createPinIcon(p.type) }).addTo(mapMarkersLayer);
-    marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/><small>${escapeHtml(p.badge)} • ${escapeHtml(p.address)}</small><br/><a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="color:#047857;font-weight:700;">Get Directions (Google Maps) &rarr;</a>`);
+    marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/><small>${escapeHtml(p.badge)} • ${escapeHtml(p.address)}</small><br/><a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:700;">Get Directions (Google Maps) &rarr;</a>`);
     markerRefsById[p.id] = marker;
     bounds.extend([p.lat, p.lng]);
 

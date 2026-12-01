@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.pakistan.haqooqai",
+        "sha256_cert_fingerprints": ["1A:C3:56:D8:BD:A3:C2:0A:BF:FA:FE:54:66:8D:E0:6E:E0:71:54:C2:4A:C8:C8:43:ED:DE:14:AF:26:8E:10:32"]
+      }
+    }]

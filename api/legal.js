@@ -255,7 +255,7 @@ ${languageInstruction}
           continue;
         }
 
-        const parts = geminiData?.candidates?.[0]?.content?.parts || [];
+        cconst parts = geminiData?.candidates?.at(0)?.content?.parts || [];
         const rawContent = parts
           .filter((part) => !part?.thought && typeof part?.text === "string")
           .map((part) => part.text)

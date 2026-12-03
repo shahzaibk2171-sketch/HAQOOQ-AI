@@ -226,23 +226,22 @@ ${languageInstruction}
   }
 
   if (groqKey) {
-            const resp = await fetch("https://groq.com", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "HaqooqAI/1.0",
-            "Authorization": `Bearer ${groqKey}`
-          },
-          body: JSON.stringify({
-            model: gModel,
-            temperature: 0.0,
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: `Citizen's legal issue: ${issue}` }
-            ]
-          })
-        });
+               const groqFetchOptions = {
+     method: "POST",
+     headers: {
+       "Content-Type": "application/json",
+       "User-Agent": "HaqooqAI/1.0",
+       Authorization: `Bearer ${groqKey.trim()}`
+     },
+     body: JSON.stringify({
+       model: "qwen/qwen3-32b",
+       temperature: 0.0,
+       messages: [
+         { role: "system", content: systemPrompt },
+         { role: "user", content: `Citizen's legal issue: ${issue}` }
+       ]
+     })
+   };
         const raw = await resp.text();
         if (!resp.ok) {
   lastStatus = resp.status;

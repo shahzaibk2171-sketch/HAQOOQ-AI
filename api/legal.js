@@ -103,7 +103,8 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
     for (let i = 0; i < models.length; i++) {
       const m = models.at(i);
       try {
-        const resp = await fetch(`https://googleapis.com{m}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                const apiUrl = "https://googleapis.com" + m + ":generateContent?key=" + encodeURIComponent(geminiKey);
+        const resp = await fetch(apiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)

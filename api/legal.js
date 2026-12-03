@@ -296,7 +296,6 @@ ${languageInstruction}
           body: JSON.stringify({
             model: gModel,
             temperature: 0.0,
-            response_format: { type: "json_object" },
             messages: [
               { role: "system", content: systemPrompt },
               { role: "user", content: `Citizen's legal issue: ${issue}` }
@@ -326,7 +325,7 @@ ${languageInstruction}
           continue;
         }
 
-        const rawGroqContent = groqData?.choices?.[0]?.message?.content || "";
+        const rawGroqContent = groqData?.choices?.at(0)?.message?.content || "";
         const normalized = parseAndNormalizeResponse(rawGroqContent);
 
         if (normalized) {

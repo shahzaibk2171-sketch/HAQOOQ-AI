@@ -103,10 +103,10 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
     let geminiExactErr = "";
     for (let i = 0; i < models.length; i++) {
       const m = models.at(i);
-      const baseHost = isExpressKey
-        ? "https://googleapis.com"
-        : "https://googleapis.com";
-      const apiUrl = baseHost + m + ":generateContent?key=" + encodeURIComponent(geminiKey);
+         const u = new URL(isExpressKey ? "https://googleapis.com" : "https://googleapis.com");
+      u.pathname = (isExpressKey ? "/v1/publishers/google/models/" : "/v1beta/models/") + m + ":generateContent";
+      u.searchParams.set("key", geminiKey);
+      const apiUrl = u.toString();
       try {
         const resp = await fetch(apiUrl, {
           method: "POST",

@@ -128,7 +128,7 @@ ${languageInstruction}
     if (!rawText || typeof rawText !== "string") return null;
 
     const cleaned = rawText
-      .replace(/<think>[\s\S]*?<\/think>/gi, "")
+      .replace(/<think>[\s\(\S\)]*?<\/think>/gi, "")
       .replace(/^```json\s*/i, "")
       .replace(/^```\s*/i, "")
       .replace(/```$/i, "")
@@ -195,13 +195,12 @@ ${languageInstruction}
   let lastError = "Legal AI services are temporarily busy. Please try again shortly.";
 
   // ---------------------------------------------------------------------------
-  // PRIMARY ENGINE: Google Gemini Free Tier Multi-Model Sequential Fallback
+  // PRIMARY ENGINE: Google Gemini Valid Multi-Model Sequential Fallback
   // ---------------------------------------------------------------------------
   if (geminiKey) {
     const GEMINI_MODELS = [
-      "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite"
+      "gemini-2.5-flash",
+      "gemini-2.0-flash"
     ];
 
     const geminiPayload = {
@@ -216,14 +215,13 @@ ${languageInstruction}
       ],
       generationConfig: {
         temperature: 0.0,
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: "LOW" }
+        responseMimeType: "application/json"
       }
     };
 
-            for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    for (let i = 0; i < GEMINI_MODELS.length; i++) {
       const model = GEMINI_MODELS[i];
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const endpoint = `https://googleapis.com{encodeURIComponent(model)}:generateContent`;
 
       try {
         const fetchOptions = {
@@ -236,7 +234,7 @@ ${languageInstruction}
         };
 
         if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          fetchOptions.signal = AbortSignal.timeout(4500);
+          fetchOptions.signal = AbortSignal.timeout(10000);
         }
 
         const geminiResponse = await fetch(endpoint, fetchOptions);
@@ -254,9 +252,6 @@ ${languageInstruction}
         if (!geminiResponse.ok) {
           lastStatus = geminiResponse.status;
           lastError = geminiData?.error?.message || `Gemini (${model}) failed with HTTP ${geminiResponse.status}.`;
-          if (geminiResponse.status === 503 || geminiResponse.status === 429 || geminiResponse.status === 404) {
-            continue;
-          }
           continue;
         }
 
@@ -281,63 +276,69 @@ ${languageInstruction}
   }
 
   // ---------------------------------------------------------------------------
-  // AUTOMATIC BACKUP ENGINE: Groq Free Tier (qwen/qwen3.8-27b)
+  // AUTOMATIC BACKUP ENGINE: Groq Multi-Model Sequential Fallback
   // ---------------------------------------------------------------------------
   if (groqKey) {
-    try {
-      const groqFetchOptions = {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey.trim()}`
+    const GROQ_MODELS = [
+      "llama-3.3-70b-versatile",
+      "llama-3.1-8b-instant"
+    ];
 
-        },
-        body: JSON.stringify({
-          model: "qwen/qwen3.8-27b",
-          temperature: 0.0,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: `Citizen's legal issue: ${issue}` }
-          ]
-        })
-      };
-
-      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-        groqFetchOptions.signal = AbortSignal.timeout(8500);
-      }
-
-      const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", groqFetchOptions);
-      const groqRaw = await groqResponse.text();
-
-      let groqData = null;
+    for (let j = 0; j < GROQ_MODELS.length; j++) {
+      const gModel = GROQ_MODELS[j];
       try {
-        groqData = JSON.parse(groqRaw);
-      } catch {
-        return res.status(502).json({
-          error: `Backup Groq API returned an invalid response (HTTP ${groqResponse.status}).`
-        });
+        const groqFetchOptions = {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqKey.trim()}`
+          },
+          body: JSON.stringify({
+            model: gModel,
+            temperature: 0.0,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: `Citizen's legal issue: ${issue}` }
+            ]
+          })
+        };
+
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          groqFetchOptions.signal = AbortSignal.timeout(10000);
+        }
+
+        const groqResponse = await fetch("https://groq.com", groqFetchOptions);
+        const groqRaw = await groqResponse.text();
+
+        let groqData = null;
+        try {
+          groqData = JSON.parse(groqRaw);
+        } catch {
+          lastStatus = 502;
+          lastError = `Backup Groq (${gModel}) returned an invalid response (HTTP ${groqResponse.status}).`;
+          continue;
+        }
+
+        if (!groqResponse.ok) {
+          lastStatus = groqResponse.status;
+          lastError = groqData?.error?.message || lastError;
+          continue;
+        }
+
+        const rawGroqContent = groqData?.choices?.[0]?.message?.content || "";
+        const normalized = parseAndNormalizeResponse(rawGroqContent);
+
+        if (normalized) {
+          return res.status(200).json(normalized);
+        }
+
+        lastStatus = 502;
+        lastError = `Backup engine (${gModel}) returned malformed JSON.`;
+      } catch (err) {
+        lastStatus = 503;
+        lastError = err?.message || lastError;
       }
-
-      if (!groqResponse.ok) {
-        return res.status(groqResponse.status).json({
-          error: groqData?.error?.message || lastError
-        });
-      }
-
-      const rawGroqContent = groqData?.choices?.[0]?.message?.content || "";
-      const normalized = parseAndNormalizeResponse(rawGroqContent);
-
-      if (normalized) {
-        return res.status(200).json(normalized);
-      }
-
-      return res.status(502).json({
-        error: "Backup engine returned malformed JSON. Please try again."
-      });
-    } catch (err) {
-      lastStatus = 503;
-      lastError = err?.message || lastError;
     }
   }
 

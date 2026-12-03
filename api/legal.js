@@ -124,11 +124,10 @@ ${languageInstruction}
   "draft_application": "Formal complaint/application draft in Pakistani English addressed to the exact authority with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], and [Date] placeholders."
 }`;
 
-  function parseAndNormalizeResponse(rawText) {
+    function parseAndNormalizeResponse(rawText) {
     if (!rawText || typeof rawText !== "string") return null;
 
-    const cleaned = rawText
-      .replace(/<think>[\s\(\S\)]*?<\/think>/gi, "")
+    let cleaned = rawText
       .replace(/^```json\s*/i, "")
       .replace(/^```\s*/i, "")
       .replace(/```$/i, "")
@@ -158,141 +157,80 @@ ${languageInstruction}
         ? "Asal Bare Act ki tasdeeq ke liye pakistancode.gov.pk dekhein."
         : "Verify the official Bare Act text at pakistancode.gov.pk.";
 
-    let penaltyAndBail = parsed.penalty_and_bail;
-    if (penaltyAndBail && typeof penaltyAndBail === "object") {
-      const existingDetails = String(penaltyAndBail.details || "").trim();
-      const updatedDetails = /pakistancode\.gov\.pk/i.test(existingDetails)
-        ? existingDetails
-        : [existingDetails, bareActNote].filter(Boolean).join(" ");
-
-      penaltyAndBail = {
-        punishment: penaltyAndBail.punishment || "",
-        fine: penaltyAndBail.fine || "",
-        bail_status: penaltyAndBail.bail_status || "",
-        details: updatedDetails
+    let pb = parsed.penalty_and_bail;
+    if (pb && typeof pb === "object") {
+      const det = String(pb.details || "").trim();
+      pb = {
+        punishment: pb.punishment || "",
+        fine: pb.fine || "",
+        bail_status: pb.bail_status || "",
+        details: /pakistancode\.gov\.pk/i.test(det) ? det : [det, bareActNote].filter(Boolean).join(" ")
       };
     } else {
-      const textVal = String(penaltyAndBail || "").trim();
-      penaltyAndBail = {
-        punishment: textVal || "See statutory sections above",
+      const tv = String(pb || "").trim();
+      pb = {
+        punishment: tv || "See statutory sections above",
         fine: "As prescribed under applicable statute",
         bail_status: "Consult applicable CrPC 1898 Second Schedule",
-        details: /pakistancode\.gov\.pk/i.test(textVal) ? textVal : [textVal, bareActNote].filter(Boolean).join(" ")
+        details: /pakistancode\.gov\.pk/i.test(tv) ? tv : [tv, bareActNote].filter(Boolean).join(" ")
       };
     }
 
     return {
       issue_summary: parsed.issue_summary || "Pakistani Legal Guidance",
       applicable_laws: Array.isArray(parsed.applicable_laws) ? parsed.applicable_laws : [],
-      penalty_and_bail: penaltyAndBail,
+      penalty_and_bail: pb,
       recommended_forum: parsed.recommended_forum || "Nearest Civil Court / Police Station / FIA Cyber Crime Wing (NR3C)",
       step_by_step_action: Array.isArray(parsed.step_by_step_action) ? parsed.step_by_step_action : [],
       draft_application: parsed.draft_application || ""
     };
   }
-
   let lastStatus = 503;
   let lastError = "Legal AI services are temporarily busy. Please try again shortly.";
 
-  // ---------------------------------------------------------------------------
-  // PRIMARY ENGINE: Google Gemini Valid Multi-Model Sequential Fallback
-  // ---------------------------------------------------------------------------
   if (geminiKey) {
-    const GEMINI_MODELS = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash"
-    ];
-
+    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
     const geminiPayload = {
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: `Citizen's legal issue: ${issue}` }]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.0,
-        responseMimeType: "application/json"
-      }
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: "user", parts: [{ text: `Citizen's legal issue: ${issue}` }] }],
+      generationConfig: { temperature: 0.0, responseMimeType: "application/json" }
     };
 
     for (let i = 0; i < GEMINI_MODELS.length; i++) {
-      const model = GEMINI_MODELS[i];
+      const model = GEMINI_MODELS.at(i);
       const endpoint = `https://googleapis.com{encodeURIComponent(model)}:generateContent`;
-
       try {
-        const fetchOptions = {
+        const resp = await fetch(endpoint, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiKey.trim()
-          },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
           body: JSON.stringify(geminiPayload)
-        };
-
-        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          fetchOptions.signal = AbortSignal.timeout(10000);
-        }
-
-        const geminiResponse = await fetch(endpoint, fetchOptions);
-        const geminiRaw = await geminiResponse.text();
-
-        let geminiData = null;
-        try {
-          geminiData = JSON.parse(geminiRaw);
-        } catch {
-          lastStatus = 502;
-          lastError = `Gemini (${model}) returned malformed HTTP response (${geminiResponse.status}).`;
+        });
+        const raw = await resp.text();
+        if (!resp.ok) {
+          lastStatus = resp.status;
+          lastError = `Gemini (${model}) HTTP ${resp.status}`;
           continue;
         }
-
-        if (!geminiResponse.ok) {
-          lastStatus = geminiResponse.status;
-          lastError = geminiData?.error?.message || `Gemini (${model}) failed with HTTP ${geminiResponse.status}.`;
-          continue;
-        }
-
-        cconst parts = geminiData?.candidates?.at(0)?.content?.parts || [];
-        const rawContent = parts
-          .filter((part) => !part?.thought && typeof part?.text === "string")
-          .map((part) => part.text)
-          .join("\n");
-
-        const normalized = parseAndNormalizeResponse(rawContent);
-        if (normalized) {
-          return res.status(200).json(normalized);
-        }
-
-        lastStatus = 502;
-        lastError = `Gemini (${model}) returned unparseable legal JSON.`;
+        const data = JSON.parse(raw);
+        const parts = data?.candidates?.at(0)?.content?.parts || [];
+        const text = parts.filter((p) => !p?.thought && typeof p?.text === "string").map((p) => p.text).join("\n");
+        const normalized = parseAndNormalizeResponse(text);
+        if (normalized) return res.status(200).json(normalized);
       } catch (err) {
         lastStatus = 503;
-        lastError = err?.message || `Timeout or network error contacting Gemini (${model}).`;
+        lastError = err?.message || "Gemini network error";
       }
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // AUTOMATIC BACKUP ENGINE: Groq Multi-Model Sequential Fallback
-  // ---------------------------------------------------------------------------
   if (groqKey) {
-    const GROQ_MODELS = [
-      "llama-3.3-70b-versatile",
-      "llama-3.1-8b-instant"
-    ];
-
+    const GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
     for (let j = 0; j < GROQ_MODELS.length; j++) {
-      const gModel = GROQ_MODELS[j];
+      const gModel = GROQ_MODELS.at(j);
       try {
-        const groqFetchOptions = {
+        const resp = await fetch("https://groq.com", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${groqKey.trim()}`
-          },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
           body: JSON.stringify({
             model: gModel,
             temperature: 0.0,
@@ -301,42 +239,20 @@ ${languageInstruction}
               { role: "user", content: `Citizen's legal issue: ${issue}` }
             ]
           })
-        };
-
-        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          groqFetchOptions.signal = AbortSignal.timeout(10000);
-        }
-
-        const groqResponse = await fetch("https://groq.com", groqFetchOptions);
-        const groqRaw = await groqResponse.text();
-
-        let groqData = null;
-        try {
-          groqData = JSON.parse(groqRaw);
-        } catch {
-          lastStatus = 502;
-          lastError = `Backup Groq (${gModel}) returned an invalid response (HTTP ${groqResponse.status}).`;
+        });
+        const raw = await resp.text();
+        if (!resp.ok) {
+          lastStatus = resp.status;
+          lastError = `Groq (${gModel}) HTTP ${resp.status}`;
           continue;
         }
-
-        if (!groqResponse.ok) {
-          lastStatus = groqResponse.status;
-          lastError = groqData?.error?.message || lastError;
-          continue;
-        }
-
-        const rawGroqContent = groqData?.choices?.at(0)?.message?.content || "";
-        const normalized = parseAndNormalizeResponse(rawGroqContent);
-
-        if (normalized) {
-          return res.status(200).json(normalized);
-        }
-
-        lastStatus = 502;
-        lastError = `Backup engine (${gModel}) returned malformed JSON.`;
+        const data = JSON.parse(raw);
+        const text = data?.choices?.at(0)?.message?.content || "";
+        const normalized = parseAndNormalizeResponse(text);
+        if (normalized) return res.status(200).json(normalized);
       } catch (err) {
         lastStatus = 503;
-        lastError = err?.message || lastError;
+        lastError = err?.message || "Groq network error";
       }
     }
   }

@@ -224,13 +224,14 @@ ${languageInstruction}
   }
 
   if (groqKey) {
-    const GROQ_MODELS = ["qwen/qwen3-32b", "openai/gpt-oss-120b"];
-    for (let j = 0; j < GROQ_MODELS.length; j++) {
-      const gModel = GROQ_MODELS.at(j);
-      try {
-        const resp = await fetch("https://groq.com", {
+            const resp = await fetch("https://groq.com", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "HaqooqAI/1.0",
+            "Authorization": `Bearer ${groqKey}`
+          },
           body: JSON.stringify({
             model: gModel,
             temperature: 0.0,

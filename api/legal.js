@@ -92,8 +92,9 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
   let lastStatus = 503;
   let lastError = "Legal AI services are temporarily busy. Please try again.";
 
-    if (geminiKey) {
-    const models = ["gemini-2.0-flash", "gemini-1.5-flash"];
+      if (geminiKey) {
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const isExpressKey = geminiKey.startsWith("AQ.");
     const payload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: `Citizen's legal issue: ${issue}` }] }],
@@ -102,8 +103,11 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
     let geminiExactErr = "";
     for (let i = 0; i < models.length; i++) {
       const m = models.at(i);
+      const baseHost = isExpressKey
+        ? "https://googleapis.com"
+        : "https://googleapis.com";
+      const apiUrl = baseHost + m + ":generateContent?key=" + encodeURIComponent(geminiKey);
       try {
-                const apiUrl = "https://googleapis.com" + m + ":generateContent?key=" + encodeURIComponent(geminiKey);
         const resp = await fetch(apiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -124,7 +128,7 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
         geminiExactErr = `Gemini (${m}) fetch error: ${e?.message || "unknown"}`;
       }
     }
-    return res.status(502).json({ error: geminiExactErr || "Gemini failed without error detail." });
+    return res.status(502).json({ error: geminiExactErr || "Gemini failed." });
   }
 
   if (groqKey) {

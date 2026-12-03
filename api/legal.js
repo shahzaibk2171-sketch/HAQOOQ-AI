@@ -207,10 +207,10 @@ ${languageInstruction}
         });
         const raw = await resp.text();
         if (!resp.ok) {
-          lastStatus = resp.status;
-          lastError = `Gemini (${model}) HTTP ${resp.status}`;
-          continue;
-        }
+  lastStatus = resp.status;
+  lastError = `Gemini (${model}) HTTP ${resp.status}: ${raw.slice(0, 140)}`;
+  continue;
+}
         const data = JSON.parse(raw);
         const parts = data?.candidates?.at(0)?.content?.parts || [];
         const text = parts.filter((p) => !p?.thought && typeof p?.text === "string").map((p) => p.text).join("\n");
@@ -242,10 +242,10 @@ ${languageInstruction}
         });
         const raw = await resp.text();
         if (!resp.ok) {
-          lastStatus = resp.status;
-          lastError = `Groq (${gModel}) HTTP ${resp.status}`;
-          continue;
-        }
+  lastStatus = resp.status;
+  lastError = `Groq (${gModel}) HTTP ${resp.status}: ${raw.slice(0, 140)}`;
+  continue;
+}
         const data = JSON.parse(raw);
         const text = data?.choices?.at(0)?.message?.content || "";
         const normalized = parseAndNormalizeResponse(text);

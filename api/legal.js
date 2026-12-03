@@ -185,11 +185,11 @@ ${languageInstruction}
       draft_application: parsed.draft_application || ""
     };
   }
-  let lastStatus = 503;
+    let lastStatus = 503;
   let lastError = "Legal AI services are temporarily busy. Please try again shortly.";
 
   if (geminiKey) {
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"];
     const geminiPayload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: `Citizen's legal issue: ${issue}` }] }],
@@ -224,7 +224,7 @@ ${languageInstruction}
   }
 
   if (groqKey) {
-    const GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+    const GROQ_MODELS = ["qwen/qwen3-32b", "openai/gpt-oss-120b"];
     for (let j = 0; j < GROQ_MODELS.length; j++) {
       const gModel = GROQ_MODELS.at(j);
       try {
@@ -259,3 +259,4 @@ ${languageInstruction}
 
   return res.status(lastStatus).json({ error: lastError });
 };
+

@@ -45,6 +45,16 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
   }
 
+    // Block pure gibberish/keyboard mash before spending API tokens
+  const cleanLetters = issue.replace(/[^a-zA-Z\u0600-\u06FF]/g, "");
+  if (cleanLetters.length < 3 || /^(.)\1+$/.test(cleanLetters)) {
+    return res.status(400).json({
+      error: language === "roman_urdu"
+        ? "Barah-e-karam apna qanooni masla wazeh alfaaz mein likhein."
+        : "Please describe your legal issue in clear words."
+    });
+  }
+
   const languageInstruction =
     language === "roman_urdu"
       ? `Write "issue_summary", every "explanation" inside "applicable_laws", ALL fields inside "penalty_and_bail" ("punishment", "fine", "bail_status", "details"), "recommended_forum", and "step_by_step_action" in natural, everyday Roman Urdu (keeping exact Pakistani legal terms such as FIR, Bailable, Non-Bailable, Cognizable, Non-Cognizable, SHO, FIA, and Magistrate accurate). Keep "code" and "title" inside "applicable_laws" in official English with the exact Act enactment year, and write "draft_application" in formal Pakistani English with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], and [Date] placeholders.`
@@ -84,6 +94,7 @@ MANDATORY PAKISTANI STATUTORY RULES:
 
 4. Mandatory Bare Act Verification Reference:
    - In "penalty_and_bail.details", always mention "pakistancode.gov.pk" so citizens can verify the official Bare Act text directly.
+   - INTENT & RELEVANCE SELF-CHECK: Automatically judge whether the user's input relates to Pakistani law, legal rights, police, courts, disputes, contracts, family/property/cyber/consumer/labour matters, or a greeting. If the input is completely unrelated to law or civic rights (e.g., cooking, sports, entertainment, coding, random chatter), politely decline in "issue_summary" and "applicable_laws[0].explanation", explain that HaqooqAI strictly assists with Pakistani Law & Citizen Rights, suggest 2–3 real legal examples, and set "draft_application" to "N/A — Enter a legal issue above to generate an official application."
 
 5. Language Rule:
 ${languageInstruction}

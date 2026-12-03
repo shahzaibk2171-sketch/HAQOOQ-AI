@@ -45,7 +45,6 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
   }
 
-    // Block pure gibberish/keyboard mash before spending API tokens
   const cleanLetters = issue.replace(/[^a-zA-Z\u0600-\u06FF]/g, "");
   if (cleanLetters.length < 3 || /^(.)\1+$/.test(cleanLetters)) {
     return res.status(400).json({
@@ -189,7 +188,10 @@ ${languageInstruction}
   let lastError = "Legal AI services are temporarily busy. Please try again shortly.";
 
   if (geminiKey) {
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"];
+    const GEMINI_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.0-flash"
+];
     const geminiPayload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: `Citizen's legal issue: ${issue}` }] }],

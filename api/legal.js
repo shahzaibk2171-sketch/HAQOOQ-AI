@@ -92,30 +92,38 @@ Return ONLY valid JSON with these exact 6 keys: {"issue_summary":"","applicable_
   let lastStatus = 503;
   let lastError = "Legal AI services are temporarily busy. Please try again.";
 
-  if (geminiKey) {
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    if (geminiKey) {
+    const models = ["gemini-2.0-flash", "gemini-1.5-flash"];
     const payload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: `Citizen's legal issue: ${issue}` }] }],
       generationConfig: { temperature: 0.0, responseMimeType: "application/json" }
     };
+    let geminiExactErr = "";
     for (let i = 0; i < models.length; i++) {
       const m = models.at(i);
       try {
-        const resp = await fetch(`https://googleapis.com{m}:generateContent`, {
+        const resp = await fetch(`https://googleapis.com{m}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
         const raw = await resp.text();
-        if (!resp.ok) { lastStatus = resp.status; lastError = `Gemini (${m}) HTTP ${resp.status}`; continue; }
+        if (!resp.ok) {
+          geminiExactErr = `Gemini (${m}) HTTP ${resp.status}: ${raw.slice(0, 180)}`;
+          continue;
+        }
         const data = JSON.parse(raw);
         const parts = data?.candidates?.at(0)?.content?.parts || [];
         const text = parts.filter((p) => !p?.thought && typeof p?.text === "string").map((p) => p.text).join("\n");
         const norm = parseAndNormalizeResponse(text);
         if (norm) return res.status(200).json(norm);
-      } catch (e) { lastStatus = 503; lastError = e?.message || "Gemini error"; }
+        geminiExactErr = `Gemini (${m}) returned invalid JSON`;
+      } catch (e) {
+        geminiExactErr = `Gemini (${m}) fetch error: ${e?.message || "unknown"}`;
+      }
     }
+    return res.status(502).json({ error: geminiExactErr || "Gemini failed without error detail." });
   }
 
   if (groqKey) {

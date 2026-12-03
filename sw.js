@@ -1,4 +1,4 @@
-const CACHE_NAME = "haqooqai-static-v8";
+const CACHE_NAME = "haqooqai-static-v9";
 const STATIC_ASSETS = [
   "./",
   "./index.html",

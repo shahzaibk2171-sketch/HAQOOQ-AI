@@ -125,7 +125,75 @@ module.exports = async function handler(req, res) {
     } catch {
       return res.status(400).json({ error: "Invalid JSON body.", code: "INVALID_JSON" });
     }
+if (body?.source === "chamber") {
+      const session = requireChamberRole(req, res, ["senior_advocate", "associate_advocate", "chamber_clerk"]);
+      if (!session) return;
 
+      const title = String(body?.title || "").trim().slice(0, 200);
+      if (title.length < 3) {
+        return res.status(400).json({ error: "Matter title (minimum 3 characters) is required.", code: "VALIDATION_ERROR" });
+      }
+
+      const rawCaseId = String(body?.caseId || "").trim().slice(0, 48);
+      if (rawCaseId && (await store.getCaseById(rawCaseId))) {
+        return res.status(409).json({ error: `Case ID '${rawCaseId}' already exists.`, code: "DUPLICATE_CASE_ID" });
+      }
+
+      const now = new Date().toISOString();
+      const status = HEARING_STATUSES.includes(body?.status) ? body.status : "upcoming";
+      const hearingDate = isIsoDateOrEmpty(body?.hearingDate) && body?.hearingDate ? String(body.hearingDate).slice(0, 10) : null;
+      const courtRoom = String(body?.courtRoom || "").trim().slice(0, 120);
+      const builtChamber = buildNewCaseRecord({
+        jurisdiction: {
+          province: body?.province || "Sindh",
+          district: body?.district || "Hyderabad",
+          city: body?.district || "Hyderabad",
+          tehsilOrArea: body?.area || ""
+        },
+        practiceArea: body?.practiceArea || "civil",
+        incidentDate: isIsoDateOrEmpty(body?.incidentDate) && body?.incidentDate ? String(body.incidentDate).slice(0, 10) : now.slice(0, 10),
+        narrative: String(body?.narrative || `${title}${courtRoom ? ` — ${courtRoom}` : ""}`).padEnd(10, " "),
+        attachments: [],
+        analysis: { issue_summary: title, applicable_laws: [], recommended_forum: courtRoom, step_by_step_action: [], draft_application: "" }
+      });
+      if (!builtChamber.ok) {
+        return res.status(400).json({ error: builtChamber.error, code: "VALIDATION_ERROR" });
+      }
+
+      const chamberRecord = evaluateCaseLimitation({
+        ...builtChamber.value,
+        caseId: rawCaseId || builtChamber.value.caseId,
+        source: "chamber",
+        chamberId: session.chamberId,
+        consentGiven: true,
+        consentToken: null,
+        assignedAdvocateId: session.sub,
+        hearingRadar: {
+          ...builtChamber.value.hearingRadar,
+          status,
+          hearingDate,
+          nextHearingDate: hearingDate,
+          courtRoom,
+          nextAction: String(body?.nextAction || "").trim().slice(0, 300)
+        },
+        auditLog: [
+          createAuditEntry({
+            actor: session.email,
+            actorRole: session.role,
+            action: "CHAMBER_CASE_CREATED",
+            details: `Chamber-owned matter created directly in '${session.chamberId}'.`
+          })
+        ]
+      });
+
+      try {
+        const created = await store.createCase(chamberRecord);
+        return res.status(201).json({ case: created });
+      } catch (err) {
+        logEvent("error", "chamber_case_create_error", { route: "/api/cases", chamberId: session.chamberId, errorCode: "CASE_CREATE_ERROR", err });
+        return res.status(500).json({ error: safePublicError(err, "Failed to create chamber case."), code: "CASE_CREATE_ERROR" });
+      }
+    }
     const caseId = String(body?.caseId || "").trim();
     const action = String(body?.action || "").trim();
     if (!caseId || !action) return res.status(400).json({ error: "caseId and action are required.", code: "VALIDATION_ERROR" });

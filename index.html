@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0F172A" />
-  <meta name="description" content="HaqooqAI — Citizen Legal Intake, Complaint PDF & Email Draft Builder for Pakistan" />
-  <title>HaqooqAI — Citizen Legal Workspace &amp; Complaint Builder</title>
+  <meta name="description" content="HaqooqAI — Simple Legal Help, Situation Analysis, Complaint PDF & Gmail Draft for Hyderabad, Sindh & Pakistan" />
+  <title>HaqooqAI — Simple Legal Help for Hyderabad, Sindh &amp; Pakistan</title>
 
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -19,15 +19,15 @@
 </head>
 <body class="citizen-ui">
 
-  <!-- Top Navigation Bar -->
+  <!-- Top Header -->
   <header class="navbar no-print">
     <div class="container navbar-inner">
       <a href="/" class="brand">
         <img src="./logo.png" alt="HaqooqAI Logo" class="brand-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
         <span class="brand-fallback" style="display:none;" aria-hidden="true">⚖</span>
         <div>
-          <div class="brand-title">Haqooq<span>AI</span> <span class="brand-tag">CITIZEN</span></div>
-          <p class="brand-sub">Pakistani Legal Intake &amp; Complaint Draft Workspace</p>
+          <div class="brand-title">Haqooq<span>AI</span> <span class="brand-tag">HYDERABAD • SINDH</span></div>
+          <p id="brandSubtitle" class="brand-sub">Simple Legal Help &amp; Ready Complaints</p>
         </div>
       </a>
 
@@ -37,334 +37,359 @@
           <button type="button" id="langUrBtn" class="lang-btn" onclick="setLanguage('roman_urdu')">Roman Urdu</button>
         </div>
 
-        <button type="button" class="btn btn-gold-outline" onclick="openHelplinesDrawer()">Helplines (18+)</button>
-        <a href="/chamber" class="btn btn-secondary">Advocate Chamber</a>
+        <div class="call-split-btn" role="group" aria-label="Call Now">
+          <a id="headerCallNowLink" href="tel:1099" class="btn btn-call-now">
+            <span>📞 Call Now (1099)</span>
+          </a>
+          <button type="button" class="btn btn-call-picker" onclick="openHelplinesDrawer()" title="Pick Helpline or Chamber">
+            <span>All Helplines ▾</span>
+          </button>
+        </div>
+
+        <a href="/chamber" class="btn btn-secondary-dark">Advocate Chamber</a>
         <button type="button" class="btn btn-emerald" onclick="openAppDrawer()">Get App</button>
       </nav>
     </div>
   </header>
 
   <main class="main-content">
-    <!-- Single-Column Citizen Intake -->
+    <!-- Hero & Workspace Tabs -->
     <section class="hero-section no-print">
       <div class="container citizen-col">
         <div class="hero-header">
-          <div class="hero-eyebrow"><span class="pulse-dot"></span>ISLAMIC REPUBLIC OF PAKISTAN • INFORMATIONAL DRAFT WORKSPACE</div>
-          <h1>Prepare Your Complaint Draft, Timeline &amp; Document Checklist</h1>
-          <p>Step 1 builds your citizen-reviewed Complaint PDF and ready-to-copy Email Draft. Step 2 organizes your supporting document readiness and SHA-256 hashes. No brief is shared without explicit consent.</p>
-          <div class="trust-badges">
-            <span class="trust-badge"><span class="trust-dot gold"></span>Hyderabad / Sindh &amp; All-PK</span>
-            <span class="trust-badge"><span class="trust-dot emerald"></span>Client PII Masking</span>
-            <span class="trust-badge"><span class="trust-dot gold"></span>Zero Auto-Dispatch</span>
-            <span class="trust-badge"><span class="trust-dot emerald"></span>Opt-In Chamber Consent</span>
-          </div>
+          <span class="hero-pill">Hyderabad • Sindh • All Pakistan</span>
+          <h1 id="heroTitle">Simple Legal Help &amp; Ready Complaint in One Step</h1>
+          <p id="heroSubtitle">Tell us what happened in everyday English or Roman Urdu. Get a clear explanation, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.</p>
         </div>
 
-        <!-- Citizen Intake Card -->
-        <div class="bento-card analyzer-card">
+        <!-- Workspace Quick Switcher: New Situation vs Saved Cases History -->
+        <div class="workspace-tabs" role="tablist">
+          <button type="button" id="tabNewSituationBtn" class="ws-tab active" role="tab" onclick="switchCitizenTab('intake')">
+            <span>Describe Your Situation</span>
+          </button>
+          <button type="button" id="tabSavedCasesBtn" class="ws-tab" role="tab" onclick="switchCitizenTab('saved')">
+            <span>Saved Cases / History</span>
+            <span id="savedCasesCount" class="ws-count tabular">0</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: Citizen Situation Intake -->
+        <div id="citizenIntakePanel" class="card intake-card">
           <div class="intake-grid">
             <div class="form-field">
-              <label for="intakeProvince">Province / Territory</label>
+              <label for="intakeProvince">Province</label>
               <select id="intakeProvince" class="select-input" onchange="syncForumTagPreview()">
                 <option value="Sindh">Sindh</option>
                 <option value="Punjab">Punjab</option>
-                <option value="ICT">Islamabad Capital Territory (ICT)</option>
+                <option value="ICT">Islamabad (ICT)</option>
                 <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
                 <option value="Balochistan">Balochistan</option>
               </select>
             </div>
             <div class="form-field">
-              <label for="intakeDistrict">District / City <span class="req">*</span></label>
-              <input id="intakeDistrict" type="text" value="Hyderabad" placeholder="e.g. Hyderabad, Karachi, Lahore" oninput="clearFieldError('errDistrict'); syncForumTagPreview();" />
+              <label for="intakeDistrict">City / District <span class="req">*</span></label>
+              <input id="intakeDistrict" type="text" value="Hyderabad" placeholder="e.g. Hyderabad, Karachi, Sukkur" oninput="clearFieldError('errDistrict'); syncForumTagPreview();" />
               <span id="errDistrict" class="field-error hidden"></span>
             </div>
             <div class="form-field">
-              <label for="intakeArea">Tehsil / Area</label>
-              <input id="intakeArea" type="text" value="Latifabad" placeholder="e.g. Latifabad, Qasimabad, Saddar" oninput="syncForumTagPreview()" />
+              <label for="intakeArea">Area / Colony</label>
+              <input id="intakeArea" type="text" value="Latifabad" placeholder="e.g. Latifabad, Qasimabad" oninput="syncForumTagPreview()" />
             </div>
             <div class="form-field">
-              <label for="intakePracticeArea">Case Category</label>
+              <label for="intakePracticeArea">What is this about?</label>
               <select id="intakePracticeArea" class="select-input" onchange="syncForumTagPreview()">
-                <option value="criminal_homicide">Homicide / Acute Criminal Threat</option>
-                <option value="land_encroachment">Land Encroachment (with Documents)</option>
-                <option value="civil" selected>Civil / Property / Cheque / Contract</option>
-                <option value="family">Family / Khula / Maintenance / Custody</option>
-                <option value="cyber_peca">Cyber Crime / Online Fraud (PECA 2016)</option>
-                <option value="consumer_labour">Consumer Rights / Unpaid Salary / Rent</option>
+                <option value="consumer_labour">Rent / Job Salary / Consumer Bill</option>
+                <option value="cyber_peca">Online Fraud / Cyber Harassment</option>
+                <option value="family">Family / Nikah / Maintenance / Khula</option>
+                <option value="land_encroachment">Land / Plot / Property Dispute</option>
+                <option value="criminal_homicide">Police / FIR / Threat / Safety</option>
+                <option value="civil" selected>Money / Cheque / Agreement</option>
               </select>
             </div>
             <div class="form-field">
-              <label for="intakeIncidentDate">Primary Incident Date <span class="req">*</span></label>
-              <input id="intakeIncidentDate" type="date" onchange="clearFieldError('errIncidentDate'); syncTimelineWithIncident();" />
+              <label for="intakeIncidentDate">When did it happen? <span class="req">*</span></label>
+              <input id="intakeIncidentDate" type="date" onchange="clearFieldError('errIncidentDate')" />
               <span id="errIncidentDate" class="field-error hidden"></span>
             </div>
           </div>
 
-          <!-- Informational Forum Routing Tag -->
-          <div class="forum-tag-bar">
-            <span id="liveForumTag" class="forum-routing-tag">Informational Draft Routing: Latifabad, Hyderabad / Sindh — Verify competent court before filing</span>
+          <!-- Optional Helpful Details for Auto-Filling PDF & Gmail -->
+          <div class="details-strip">
+            <div class="form-field">
+              <label for="applicantName">Your Name (for PDF)</label>
+              <input id="applicantName" type="text" placeholder="e.g. Muhammad Ali" oninput="refreshAutoOutputs()" />
+            </div>
+            <div class="form-field">
+              <label for="applicantPhone">Your Phone</label>
+              <input id="applicantPhone" type="text" placeholder="e.g. 0300-1234567" oninput="refreshAutoOutputs()" />
+            </div>
+            <div class="form-field">
+              <label for="applicantCnic">Your CNIC (optional)</label>
+              <input id="applicantCnic" type="text" placeholder="e.g. 41304-1234567-1" oninput="refreshAutoOutputs()" />
+            </div>
+            <div class="form-field">
+              <label for="opposingPartyInput">Other Person / Office</label>
+              <input id="opposingPartyInput" type="text" placeholder="e.g. Landlord / Company / HESCO" oninput="refreshAutoOutputs()" />
+            </div>
           </div>
 
-          <!-- Incident & Notice Timeline Builder -->
-          <div class="timeline-builder">
-            <div class="timeline-head">
-              <div>
-                <strong class="field-label" style="margin:0;">Incident &amp; Notice Timeline Builder</strong>
-                <p class="muted-xs" style="margin:2px 0 0;">Record incident date, authority visits, and written legal notice dates to embed in your Complaint PDF.</p>
-              </div>
-            </div>
-            <div id="timelineRows" class="timeline-list"></div>
-            <div class="timeline-add-row">
-              <input id="tlDateInput" type="date" aria-label="Timeline Event Date" />
-              <select id="tlStageInput" class="select-input" aria-label="Timeline Event Type">
-                <option value="Notice Sent">Written Legal Notice Sent</option>
-                <option value="Authority Approached">Police / Authority Approached</option>
-                <option value="Refusal / Order">Refusal / Adverse Order</option>
-                <option value="Follow-up">Follow-up Event</option>
-              </select>
-              <input id="tlNoteInput" type="text" placeholder="Short factual note (e.g. Sent notice via TCS / visited SHO)" />
-              <button type="button" class="btn btn-secondary" onclick="addTimelineEntry()">+ Add Date</button>
-            </div>
-            <span id="errTimeline" class="field-error hidden"></span>
+          <div class="analyzer-top-bar" style="margin-top:12px;">
+            <label for="issueInput" id="narrativeLabel" class="field-label">Tell us what happened in plain words <span class="req">*</span></label>
+            <span id="liveForumTag" class="route-tag">Latifabad, Hyderabad, Sindh</span>
           </div>
-
-          <!-- Incident Narrative -->
-          <div class="analyzer-top-bar" style="margin-top:14px;">
-            <label for="issueInput" class="field-label">Facts &amp; Incident Narrative <span class="req">*</span></label>
-            <button type="button" class="quick-helpline-link" onclick="openHelplinesDrawer()">Emergency Helplines (18+) &rarr;</button>
-          </div>
-          <textarea id="issueInput" rows="4" class="textarea-input" placeholder="Describe chronologically what happened, persons/departments involved, and relief sought..." oninput="clearFieldError('errNarrative')"></textarea>
+          <textarea
+            id="issueInput"
+            rows="4"
+            class="textarea-input"
+            placeholder="Example: My landlord in Latifabad is threatening to turn off electricity and force us out even though we paid our monthly rent..."
+            oninput="clearFieldError('errNarrative')"
+          ></textarea>
           <span id="errNarrative" class="field-error hidden"></span>
 
           <div class="form-field" style="margin-top:10px;">
-            <label for="intakeReliefInput">Specific Relief Sought (Optional — Included in Step 1 Complaint PDF &amp; Email Draft)</label>
-            <input id="intakeReliefInput" type="text" placeholder="e.g. Registration of FIR u/s 154 CrPC, restoration of possession, recovery of PKR 400,000, or interim stay" />
+            <label for="intakeReliefInput">What help or result do you want? (optional)</label>
+            <input id="intakeReliefInput" type="text" placeholder="e.g. Stop illegal eviction, get my unpaid salary, recover fraud money, or register FIR" oninput="refreshAutoOutputs()" />
           </div>
 
+          <!-- 6 Quick Situation Presets -->
           <div class="chips-block">
-            <span class="chips-label">Quick Scenarios</span>
+            <span id="chipsLabel" class="chips-label">Quick Situation Presets (Tap one to try)</span>
             <div id="chipsContainer" class="chips-list"></div>
           </div>
 
-          <div class="analyzer-footer">
-            <p class="privacy-note">Informational draft tool only — no automatic emails or authority dispatches are ever sent.</p>
-            <button type="button" id="analyzeBtn" class="btn btn-gold btn-lg" onclick="analyzeIssue()">
+          <div class="intake-footer">
+            <span id="privacyLine" class="privacy-note">Stays private on your device unless you choose to share it.</span>
+            <button type="button" id="analyzeBtn" class="btn btn-emerald btn-lg" onclick="analyzeIssue()">
               <span id="analyzeIcon">✦</span>
               <span id="analyzeSpinner" class="spinner hidden"></span>
-              <span id="analyzeBtnText">Step 1: Build Complaint &amp; Guidance</span>
+              <span id="analyzeBtnText">Explain My Situation &amp; Prepare PDF</span>
             </button>
           </div>
+        </div>
+
+        <!-- TAB 2: Saved Cases / Quick History Tab -->
+        <div id="citizenSavedPanel" class="card intake-card hidden">
+          <div class="section-head" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;">Saved Cases &amp; Quick History</h3>
+              <p class="muted-xs" style="margin:2px 0 0;">Saved locally on your device so you can reopen any Complaint PDF or Gmail draft anytime.</p>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="switchCitizenTab('intake')">+ New Situation</button>
+          </div>
+          <div id="savedCasesList" class="list-stack"></div>
         </div>
       </div>
     </section>
 
-    <!-- Inline Global Alert Banner (No raw browser alerts) -->
+    <!-- Inline Feedback Banner (Zero Browser Popups) -->
     <div id="alertBanner" class="container citizen-col hidden no-print">
       <div id="alertBox" class="alert-box" role="alert"></div>
     </div>
 
     <!-- Loading Skeleton -->
     <section id="loadingSection" class="container citizen-col hidden no-print">
-      <div class="bento-card skeleton-card">
+      <div class="card skeleton-card">
         <div class="skeleton-line w-60"></div>
         <div class="skeleton-box tall"></div>
-        <p class="loading-caption">Preparing Step 1 Complaint PDF, Email Draft &amp; Step 2 Document Readiness...</p>
+        <p class="loading-caption">Understanding your situation and writing your Complaint PDF &amp; Gmail draft...</p>
       </div>
     </section>
 
-    <!-- Actionable Initial Empty State (Shown before first submission) -->
+    <!-- Friendly Initial Empty State -->
     <section id="preSubmitState" class="container citizen-col no-print" style="padding-top:18px;">
       <div class="empty-state">
-        <h4>Your Complaint Workspace Is Ready</h4>
-        <p>Fill out your district, timeline, and facts above (or tap a Quick Scenario) to generate your Step 1 Complaint PDF &amp; Email Draft, followed by Step 2 Document Readiness.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary" onclick="selectScenario(0)">Try Emergency Scenario</button>
-          <button type="button" class="btn btn-secondary" onclick="selectScenario(1)">Try Land Encroachment</button>
+        <h4>Pick a Situation Preset or Tell Us What Happened Above</h4>
+        <p>You will immediately get a clear summary of your rights, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn btn-secondary" onclick="selectScenario(0)">Rent / Landlord</button>
+          <button type="button" class="btn btn-secondary" onclick="selectScenario(1)">Job / Salary</button>
+          <button type="button" class="btn btn-secondary" onclick="selectScenario(2)">Fraud / Cyber</button>
+          <button type="button" class="btn btn-secondary" onclick="selectScenario(5)">Consumer Bill</button>
         </div>
       </div>
     </section>
 
-    <!-- Single-Column Workspace Results -->
+    <!-- Results Workspace -->
     <section id="resultsSection" class="container citizen-col results-section hidden">
-      <!-- Emergency / Safety Priority Banner -->
-      <div id="emergencySafetyBanner" class="emergency-banner hidden no-print">
-        <div class="emergency-head">
-          <span class="emergency-pill">URGENT SAFETY PRIORITY</span>
-          <h2 id="emergencyHeadline"></h2>
-        </div>
-        <ul id="emergencySteps" class="emergency-list"></ul>
-        <div class="emergency-calls">
-          <a href="tel:15" class="btn btn-danger-solid">Call Police 15</a>
-          <a href="tel:1122" class="btn btn-danger-solid">Call Rescue 1122</a>
-          <a href="tel:911" class="btn btn-navy">Call PEHEL 911</a>
-        </div>
-      </div>
-
-      <!-- Tracking Reference Card -->
-      <div id="trackingReferenceCard" class="bento-card tracking-card no-print">
-        <div class="summary-top">
+      <!-- 1. SITUATION ANALYSIS CARD -->
+      <div id="situationAnalysisCard" class="card analysis-card no-print">
+        <div class="analysis-header">
           <div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <span id="resCaseIdBadge" class="navy-code-badge tabular"></span>
-              <span id="resForumRouteTag" class="gold-badge"></span>
-              <span id="resConsentPill" class="emerald-badge">Private (Not Shared)</span>
+              <span id="resCaseIdBadge" class="ref-badge tabular"></span>
+              <span id="resForumRouteTag" class="route-tag"></span>
             </div>
-            <h2 id="resSummary" class="summary-title"></h2>
-            <p id="resCreatedMeta" class="muted-xs" style="margin:4px 0 0;"></p>
+            <h2 id="resSummary" class="analysis-title"></h2>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary" onclick="copyTrackingRef()"><span id="copyRefBtnText">Copy Reference ID</span></button>
-            <button type="button" class="btn btn-whatsapp" onclick="shareWhatsApp()">Share Summary</button>
+            <button type="button" class="btn btn-secondary" onclick="saveCurrentToHistory()"><span id="saveLocalBtnText">Save Case</span></button>
+            <button type="button" class="btn btn-secondary" onclick="copySimpleSummary()"><span id="copySummaryBtnText">Copy Summary</span></button>
+            <button type="button" class="btn btn-whatsapp" onclick="shareWhatsApp()">Share</button>
+          </div>
+        </div>
+
+        <!-- Plain 2-3 Line Summary of What To Do Next -->
+        <div class="plain-summary-box">
+          <div id="lblNextSummary" class="box-label">What To Do Next (Plain Summary)</div>
+          <p id="laSummary" class="plain-summary-text"></p>
+        </div>
+
+        <!-- Bail Status + Where to Go + Expected Penalty / Relief -->
+        <div class="analysis-grid">
+          <div class="metric-tile">
+            <div id="lblBailStatus" class="box-label">Bail Status</div>
+            <div id="laBailStatus"></div>
+          </div>
+          <div class="metric-tile">
+            <div id="lblRelevantOffice" class="box-label">Relevant Office / Court</div>
+            <div id="laForum" class="detail-body"></div>
+          </div>
+        </div>
+
+        <div class="metric-tile" style="margin-top:10px;">
+          <div id="lblPenaltyRelief" class="box-label">Expected Penalty / Punishment / Relief</div>
+          <div id="laPenaltyRelief" class="detail-body"></div>
+        </div>
+
+        <!-- Applicable Law & Sections -->
+        <div style="margin-top:14px;">
+          <div id="lblLawsTitle" class="box-label" style="margin-bottom:8px;">Applicable Law &amp; Sections</div>
+          <div id="resLaws" class="laws-grid"></div>
+        </div>
+
+        <!-- Prominent Call Now Strip (Direct tel: + Quick Picker) -->
+        <div class="call-now-strip">
+          <div>
+            <strong id="lblCallNowTitle">Call Now for Immediate Help</strong>
+            <p id="lblCallNowSub" class="muted-xs" style="margin:2px 0 0;">Tap to call the best helpline for your situation, or pick another helpline or local chamber.</p>
+          </div>
+          <div id="callNowButtonsRow" class="call-now-buttons">
+            <a id="primaryCallNowBtn" href="tel:1099" class="btn btn-call-now">📞 Call Now (1099)</a>
+            <a href="tel:1991" class="btn btn-navy">FIA Cyber (1991)</a>
+            <a href="tel:15" class="btn btn-secondary">Police (15)</a>
+            <button type="button" class="btn btn-secondary" onclick="openHelplinesDrawer()">Pick Helpline / Chamber</button>
           </div>
         </div>
       </div>
 
-      <!-- STEP 1 (PRIMARY): Printable Complaint PDF + Ready-to-Copy Email Draft -->
-      <div class="bento-card application-builder-card">
-        <div class="builder-header no-print">
+      <!-- 2. REAL SITUATION-BASED COMPLAINT PDF (Auto-Written — No Manual Write-Lines Box) -->
+      <div class="card pdf-card">
+        <div class="section-head no-print">
           <div>
-            <span class="gold-badge">Step 1 (Primary) • Citizen-Reviewed Draft</span>
-            <h3>Complaint PDF &amp; Ready-to-Copy Email Draft</h3>
-            <p>Includes Reference ID, timeline dates, facts, relief sought, and non-representation disclaimer. Nothing is auto-dispatched.</p>
+            <span class="emerald-badge">Auto-Written From Your Situation</span>
+            <h3 id="lblPdfTitle">Your Ready Complaint PDF</h3>
+            <p class="muted-xs" style="margin:2px 0 0;">Built directly from your facts, dates, parties, and requested relief. Ready to download or print.</p>
           </div>
-          <div class="builder-actions">
-            <button type="button" class="btn btn-secondary" onclick="copyDraft()"><span id="copyDraftBtnText">Copy Complaint</span></button>
-            <button type="button" id="downloadPdfBtn" class="btn btn-emerald" onclick="downloadOfficialPDF()"><span id="downloadPdfBtnText">Download Complaint PDF</span></button>
-            <button type="button" class="btn btn-navy" onclick="window.print()">Print PDF</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="mask-toggle">
+              <input type="checkbox" id="piiRedactToggle" onchange="refreshAutoOutputs()" />
+              <span>Mask CNIC &amp; Phone</span>
+            </label>
+            <button type="button" id="downloadPdfBtn" class="btn btn-emerald" onclick="downloadOfficialPDF()">
+              <span id="downloadPdfBtnText">Download Complaint PDF</span>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="window.print()">Print</button>
           </div>
         </div>
 
-        <!-- PII Redaction Toggle + Applicant Particulars -->
-        <div class="pii-bar no-print">
-          <label class="pii-toggle-label">
-            <input type="checkbox" id="piiRedactToggle" onchange="updateApplicationPreview()" />
-            <span><strong>Redact PII before PDF / Email copy:</strong> Automatically mask CNIC numbers, phone numbers, and bank/wallet account numbers in outputs.</span>
-          </label>
-        </div>
-
-        <div class="applicant-form no-print">
-          <div class="form-field"><label for="applicantName">Applicant Name</label><input id="applicantName" type="text" placeholder="Full Name" oninput="updateApplicationPreview()" /></div>
-          <div class="form-field"><label for="applicantCnic">CNIC</label><input id="applicantCnic" type="text" placeholder="41304-XXXXXXX-X" oninput="updateApplicationPreview()" /></div>
-          <div class="form-field"><label for="applicantPhone">Phone</label><input id="applicantPhone" type="text" placeholder="03XX-XXXXXXX" oninput="updateApplicationPreview()" /></div>
-          <div class="form-field"><label for="applicantCity">City / Forum Tag</label><input id="applicantCity" type="text" oninput="updateApplicationPreview()" /></div>
-          <div class="form-field"><label for="applicantDate">Draft Date</label><input id="applicantDate" type="date" oninput="updateApplicationPreview()" /></div>
-        </div>
-
-        <!-- Authentic A4 Paper Preview -->
         <div class="a4-preview-wrapper">
           <div id="applicationPaper" class="a4-paper">
             <div class="a4-header">
-              <div class="a4-emblem">DRAFT / CITIZEN-REVIEWED COMPLAINT — SUBJECT TO ADVOCATE VERIFICATION</div>
+              <div class="a4-title-line">COMPLAINT / APPLICATION</div>
               <div class="a4-meta-row">
-                <span><strong>Reference ID:</strong> <span id="paperRefId" class="mono-code"></span></span>
-                <span><strong>Informational Routing:</strong> <span id="paperApplicantCity"></span></span>
-                <span><strong>Draft Date:</strong> <span id="paperDate"></span></span>
+                <span><strong>Ref:</strong> <span id="paperRefId" class="mono-code"></span></span>
+                <span><strong>Location:</strong> <span id="paperApplicantCity"></span></span>
+                <span><strong>Date:</strong> <span id="paperDate"></span></span>
               </div>
             </div>
-            <div id="paperTimelineBlock" class="a4-section-block"></div>
-            <div id="paperBody" class="a4-body" contenteditable="true" spellcheck="false"></div>
-            <div id="paperReliefBlock" class="a4-section-block"></div>
+            <div id="paperBody" class="a4-body"></div>
             <div class="a4-signature">
-              <p><strong>Applicant:</strong> <span id="paperApplicantName">[Your Name]</span></p>
-              <p><strong>CNIC:</strong> <span id="paperApplicantCnic">[CNIC]</span> • <strong>Phone:</strong> <span id="paperApplicantPhone">[Phone]</span></p>
+              <p><strong>Submitted by:</strong> <span id="paperApplicantName">[Your Name]</span></p>
+              <p><strong>Phone:</strong> <span id="paperApplicantPhone">[Phone]</span> • <strong>CNIC:</strong> <span id="paperApplicantCnic">[CNIC]</span></p>
               <p class="a4-sig-line">Signature / Thumb Impression: ____________________________</p>
-              <p id="a4Disclaimer" class="a4-non-advice">NON-REPRESENTATION &amp; VERIFICATION DISCLAIMER: Draft / Citizen-Reviewed document prepared for informational self-preparedness under Pakistani law. HaqooqAI does not provide legal representation and has not dispatched this complaint. Consult a registered Advocate and verify facts, limitation dates, and competent forum before formal filing.</p>
             </div>
-          </div>
-        </div>
-
-        <!-- Ready-to-Copy Email Draft (User-Triggered mailto Only) -->
-        <div id="emailDraftCard" class="email-draft-box no-print">
-          <div class="email-draft-head">
-            <div>
-              <strong>Ready-to-Copy Email Draft (Manual Send Only)</strong>
-              <p class="muted-xs" style="margin:2px 0 0;">Copy into your email client or use the optional prefill button. No automatic backend email is sent.</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary" onclick="copyEmailDraft()"><span id="copyEmailBtnText">Copy Email Draft</span></button>
-              <a id="mailtoPrefillLink" href="mailto:" class="btn btn-navy">Open in Email App (mailto:)</a>
-            </div>
-          </div>
-          <div class="form-field">
-            <label for="emailSubjectPreview">Email Subject</label>
-            <input id="emailSubjectPreview" type="text" readonly />
-          </div>
-          <div class="form-field">
-            <label for="emailBodyPreview">Email Body</label>
-            <textarea id="emailBodyPreview" rows="6" class="textarea-input mono-code" style="font-size:12px;" readonly></textarea>
           </div>
         </div>
       </div>
 
-      <!-- Statutory Analysis & Procedural Checklist -->
-      <div class="bento-card border-left-navy no-print">
-        <div class="card-heading">
-          <span class="icon-badge navy">§</span>
-          <h3>Applicable Pakistani Laws (Informational Reference)</h3>
-        </div>
-        <div id="resLaws" class="laws-grid"></div>
-        <div id="resPenalty" class="detail-body" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);"></div>
-        <div id="resForum" class="detail-body" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"></div>
-      </div>
-
-      <!-- STEP 2 (SECONDARY): Document Readiness & Optional SHA-256 Hash Preview -->
-      <div id="step2ReadinessCard" class="bento-card border-left-emerald no-print">
-        <div class="card-heading">
-          <span class="icon-badge emerald">2</span>
+      <!-- 3. READY GMAIL DRAFT (1-Click Open in Gmail / Copy — No Manual Write-Lines Box) -->
+      <div class="card gmail-card no-print">
+        <div class="section-head">
           <div>
-            <h3 style="margin:0;">Step 2: Document Readiness &amp; Optional SHA-256 Hash Preview</h3>
-            <p class="muted-xs" style="margin:2px 0 0;">Review required annexures after forming your draft. Optionally compute local SHA-256 digests or seal files to the Evidence Vault.</p>
+            <span class="gold-badge">Ready Gmail Draft</span>
+            <h3 id="lblGmailTitle">Open in Gmail or Copy</h3>
+            <p class="muted-xs" style="margin:2px 0 0;">Pre-filled with your situation. Opens Gmail compose in your browser so you review and send yourself.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a id="gmailComposeLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-navy">Open in Gmail</a>
+            <a id="mailtoPrefillLink" href="mailto:" class="btn btn-secondary">Email App</a>
+            <button type="button" class="btn btn-secondary" onclick="copyEmailDraft()"><span id="copyEmailBtnText">Copy Gmail Draft</span></button>
           </div>
         </div>
 
-        <strong style="font-size:12.5px;color:var(--navy);">Recommended Annexure &amp; Document Checklist:</strong>
-        <ol id="docReadinessChecklist" class="steps-list" style="margin:8px 0 14px;"></ol>
+        <div class="gmail-preview-box">
+          <div class="gmail-row"><span class="gmail-key">Subject:</span> <span id="emailSubjectDisplay" class="gmail-val"></span></div>
+          <pre id="emailBodyDisplay" class="gmail-body-preview"></pre>
+        </div>
+      </div>
 
-        <strong style="font-size:12.5px;color:var(--navy);">Action Steps:</strong>
-        <ol id="resSteps" class="steps-list" style="margin:8px 0 14px;"></ol>
+      <!-- 4. STEP-BY-STEP NEXT ACTIONS & OPTIONAL DOCUMENT CHECK (Placed After PDF & Gmail) -->
+      <div id="nextActionsCard" class="card no-print">
+        <div class="section-head">
+          <div>
+            <span class="emerald-badge">Next Actions &amp; Documents</span>
+            <h3 id="lblChecklistTitle">Step-by-Step Next Actions</h3>
+          </div>
+        </div>
+
+        <ol id="resSteps" class="steps-list" style="margin-bottom:14px;"></ol>
+
+        <div class="box-label" style="margin-bottom:6px;">Helpful Documents &amp; Receipts to Keep Ready</div>
+        <ol id="docReadinessChecklist" class="steps-list" style="margin-bottom:14px;"></ol>
 
         <div class="vault-subpanel">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <strong>Client-Side SHA-256 Preview &amp; Optional Evidence Vault (PDF, JPG, PNG, WEBP &le; 4 MB)</strong>
+          <div style="margin-bottom:8px;">
+            <strong>Optional Receipt / Document Check (PDF, JPG, PNG, WEBP &le; 4 MB)</strong>
+            <p class="muted-xs" style="margin:2px 0 0;">Create a check code on your device or save a sealed fingerprint to your case.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
             <input id="vaultFileUploadInput" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple onchange="handleVaultFilesPreview(event)" style="font-size:12px;" />
-            <button type="button" id="sealVaultBtn" class="btn btn-navy" onclick="uploadSelectedToVault()">Seal Selected to Evidence Vault</button>
+            <button type="button" id="sealVaultBtn" class="btn btn-navy" onclick="uploadSelectedToVault()">Save Fingerprint to Case</button>
           </div>
           <span id="errVaultFile" class="field-error hidden"></span>
-          <p id="vaultStatusMsg" class="muted-xs" style="margin:4px 0 10px;">Files are hashed locally via Web Crypto SHA-256 first; nothing leaves your device unless you click Seal or grant Chamber consent.</p>
-          <div id="localHashPreviewList" class="list-stack" style="margin-bottom:8px;"></div>
-          <div id="sealedEvidenceList" class="list-stack"></div>
+          <div id="localHashPreviewList" class="list-stack"></div>
+          <div id="sealedEvidenceList" class="list-stack" style="margin-top:8px;"></div>
         </div>
       </div>
 
-      <!-- Recommended Advocates + Explicit Consent Toggle -->
-      <div id="recommendedAdvocatesSection" class="bento-card border-left-navy no-print">
-        <div class="card-heading">
-          <span class="icon-badge navy">⚖</span>
-          <h3>Recommended Advocates &amp; Bar Legal Aid (Zero Paid Ranking)</h3>
+      <!-- 5. LOCAL LEGAL AID & MATCHED ADVOCATES (Optional Sharing) -->
+      <div id="recommendedAdvocatesSection" class="card no-print">
+        <div class="section-head">
+          <div>
+            <h3>Local Legal Aid &amp; Matched Advocates</h3>
+            <p class="muted-xs" style="margin:2px 0 0;">Matched only by your city and issue type. No paid rankings or referral fees.</p>
+          </div>
         </div>
 
         <div class="consent-control-box">
           <label class="consent-switch-label">
             <input type="checkbox" id="consentToggle" onchange="handleConsentToggle()" />
-            <span><strong>Explicit Consent:</strong> Share this case brief, timeline, and document metadata with Advocate Chamber OS (<code class="mono-code">/chamber</code>).</span>
+            <span><strong>Share with Advocate Chamber:</strong> Turn this on only if you want a local Advocate on <code class="mono-code">/chamber</code> to view your case.</span>
           </label>
           <div id="consentStatusBox" class="consent-status private"></div>
-          <div id="consentAuditPreview" class="consent-audit-list"></div>
         </div>
 
-        <div id="advocatesList" style="display:grid;gap:12px;margin-top:14px;"></div>
+        <div id="advocatesList" style="display:grid;gap:10px;margin-top:12px;"></div>
       </div>
     </section>
 
-    <!-- All-Pakistan Courts, FIA & Police Locator -->
+    <!-- All-Pakistan Courts, FIA & Police Map -->
     <section class="container citizen-col map-section no-print">
-      <div class="bento-card">
+      <div class="card">
         <div class="map-top">
           <div>
-            <span class="gold-badge">OpenStreetMap + Verified Directory</span>
-            <h2>Nearest Courts, FIA / NCCIA &amp; Police Stations</h2>
+            <span class="route-tag">Hyderabad, Sindh &amp; All Pakistan</span>
+            <h2 style="margin:6px 0 0;font-size:1.12rem;">Find Nearest Court, FIA Office or Police Station</h2>
           </div>
           <button type="button" class="btn btn-navy" onclick="findNearestByGPS(false)">Use My GPS</button>
         </div>
@@ -385,7 +410,7 @@
               <option value="sukkur">Sukkur</option>
             </select>
             <form class="search-form" onsubmit="searchPakistanLocation(event)">
-              <input id="locationSearchInput" type="text" class="text-input" placeholder="Search city or area in Pakistan..." />
+              <input id="locationSearchInput" type="text" class="text-input" placeholder="Search city or colony (e.g. Latifabad, Jamshoro)..." />
               <button type="submit" class="btn btn-emerald">Search</button>
             </form>
           </div>
@@ -396,7 +421,7 @@
           <div class="filter-pills">
             <button type="button" id="filterAllBtn" class="filter-pill active" onclick="setMapCategoryFilter('all')">All</button>
             <button type="button" id="filterCourtBtn" class="filter-pill" onclick="setMapCategoryFilter('court')">Courts</button>
-            <button type="button" id="filterLegalBtn" class="filter-pill" onclick="setMapCategoryFilter('legal')">FIA / Bar</button>
+            <button type="button" id="filterLegalBtn" class="filter-pill" onclick="setMapCategoryFilter('legal')">FIA / Legal Aid</button>
             <button type="button" id="filterPoliceBtn" class="filter-pill" onclick="setMapCategoryFilter('police')">Police</button>
           </div>
           <span id="visiblePinsCount" class="pins-count"></span>
@@ -407,7 +432,7 @@
         <div class="map-layout">
           <div id="legalMap" class="leaflet-box"></div>
           <div class="nearby-panel">
-            <h3 class="nearby-heading">Locations</h3>
+            <h3 class="nearby-heading">Nearby Offices</h3>
             <div id="nearbyList" class="nearby-list"></div>
           </div>
         </div>
@@ -417,25 +442,24 @@
 
   <footer class="footer no-print">
     <div class="container">
-      <p class="disclaimer">Educational legal information under Pakistani law — consult a registered Advocate before filing formal court proceedings.</p>
-      <p class="copyright">HaqooqAI • Citizen Intake &amp; Draft Builder • Zero Auto-Dispatch</p>
+      <p class="footer-note">HaqooqAI — Helpful Pakistani legal information and ready drafts for Hyderabad, Sindh, and across Pakistan.</p>
     </div>
   </footer>
 
-  <!-- Right-Drawer / Wide Sheet on Desktop (>=900px), Bottom/Center Sheet on Mobile, Zero Dark-Flash -->
+  <!-- Desktop Wide Right Drawers (>=900px) / Mobile Sheets — Zero Dark Flash -->
   <div id="helplinesDrawerBackdrop" class="sheet-backdrop hidden no-print" onclick="closeSheet('helplinesDrawer')"></div>
-  <aside id="helplinesDrawer" class="right-sheet wide-sheet hidden no-print" role="dialog" aria-modal="true" aria-label="Helplines Directory">
+  <aside id="helplinesDrawer" class="right-sheet wide-sheet hidden no-print" role="dialog" aria-modal="true" aria-label="Helplines & Chamber Picker">
     <div class="sheet-header">
       <div>
-        <span class="gold-badge">19 Official Pakistan Helplines</span>
-        <h3>All-Pakistan Legal &amp; Emergency Helplines</h3>
-        <p class="sheet-sub">Tap Call Now for direct device dialing</p>
+        <span class="gold-badge">Call Now Picker • 19 Official Helplines</span>
+        <h3>Helplines &amp; Local Legal Aid</h3>
+        <p class="sheet-sub">Tap Call Now on any helpline below to dial immediately</p>
       </div>
       <button type="button" class="sheet-close" onclick="closeSheet('helplinesDrawer')" aria-label="Close">&times;</button>
     </div>
     <div class="sheet-body helpline-directory-body">
       <div class="helpline-controls">
-        <input id="helplineSearchInput" type="text" class="text-input" placeholder="Search (FIA, 15, women, gas, ombudsman)..." oninput="renderHelplineDirectory()" />
+        <input id="helplineSearchInput" type="text" class="text-input" placeholder="Search (FIA, 15, women, HESCO, gas, salary)..." oninput="renderHelplineDirectory()" />
         <div id="helplineCategoryPills" class="filter-pills"></div>
       </div>
       <div id="helplineDirectoryCount" class="helpline-count"></div>
@@ -447,17 +471,17 @@
   <aside id="getAppDrawer" class="right-sheet hidden no-print" role="dialog" aria-modal="true" aria-label="Install HaqooqAI App">
     <div class="sheet-header">
       <div>
-        <span class="emerald-badge">Progressive Web App</span>
-        <h3>Install HaqooqAI</h3>
-        <p class="sheet-sub">Fast offline-ready Citizen workspace</p>
+        <span class="emerald-badge">Install App</span>
+        <h3>Get HaqooqAI on Your Phone</h3>
+        <p class="sheet-sub">Works cleanly on Android, iPhone, and Desktop</p>
       </div>
       <button type="button" class="sheet-close" onclick="closeSheet('getAppDrawer')" aria-label="Close">&times;</button>
     </div>
     <div class="sheet-body">
       <div class="app-option">
-        <strong>1-Tap Standalone Installation</strong>
-        <p>Install HaqooqAI on Android, iOS, or Desktop without app-store bloat or APK binaries in source routes.</p>
-        <button type="button" class="btn btn-emerald full-width" onclick="triggerPWAInstall()">Install HaqooqAI PWA</button>
+        <strong>1-Tap Install</strong>
+        <p>Keep HaqooqAI one tap away from your home screen with offline access to saved cases.</p>
+        <button type="button" class="btn btn-emerald full-width" onclick="triggerPWAInstall()">Install HaqooqAI App</button>
         <p id="pwaInstallStatus" class="pwa-status"></p>
       </div>
     </div>

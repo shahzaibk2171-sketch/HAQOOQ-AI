@@ -36,30 +36,25 @@ function createAuditEntry({ actor, actorRole, action, details, consentTokenSnaps
   };
 }
 
-function sanitizeJurisdiction(input = {}) {
-  const province = String(
-  input?.province ?? input?.jurisdiction?.province ?? ""
-).trim().slice(0, 60);
+/**
+ * Robust jurisdiction resolver supporting flat fields (province, district, city),
+ * nested jurisdiction object (jurisdiction.province, jurisdiction.district),
+ * and merged sources.
+ */
+function sanitizeJurisdiction(rawInput = {}) {
+  const source =
+    rawInput && typeof rawInput.jurisdiction === "object" && rawInput.jurisdiction !== null
+      ? { ...rawInput, ...rawInput.jurisdiction }
+      : (rawInput || {});
 
-const district = String(
-  input?.district ??
-    input?.city ??
-    input?.jurisdiction?.district ??
-    input?.jurisdiction?.city ??
-    ""
-).trim().slice(0, 80);
+  const province = String(source.province || "").trim().slice(0, 60);
+  const district = String(source.district || source.city || "").trim().slice(0, 80);
+  const city = String(source.city || source.district || "").trim().slice(0, 80);
+  const tehsilOrArea = String(source.tehsilOrArea || source.area || "").trim().slice(0, 100);
 
-const city = String(
-  input?.city ?? input?.district ?? input?.jurisdiction?.city ?? district
-).trim().slice(0, 80);
-
-const tehsilOrArea = String(
-  input?.tehsilOrArea ?? input?.area ?? ""
-).trim().slice(0, 100);
-
-if (!province || !district) {
-  return { ok: false, error: "Jurisdiction requires both province and district/city." };
-}
+  if (!province || !district) {
+    return { ok: false, error: "Jurisdiction requires both province and district/city." };
+  }
 
   return {
     ok: true,
@@ -142,15 +137,18 @@ function enrichAnalysisForChamber(analysis = {}, practiceArea = "civil") {
   };
 }
 
-function buildNewCaseRecord(input) {
-  const practiceArea = PRACTICE_AREAS.includes(input.practiceArea) ? input.practiceArea : "civil";
-  const jCheck = sanitizeJurisdiction(input.jurisdiction);
+function buildNewCaseRecord(input = {}) {
+  const safeInput = input || {};
+  const practiceArea = PRACTICE_AREAS.includes(safeInput.practiceArea) ? safeInput.practiceArea : "civil";
+
+  // Support both flat fields ({ province, district, city }) and nested ({ jurisdiction: { province, district } })
+  const jCheck = sanitizeJurisdiction(safeInput);
   if (!jCheck.ok) return jCheck;
 
-  const dCheck = validateIncidentDate(input.incidentDate);
+  const dCheck = validateIncidentDate(safeInput.incidentDate);
   if (!dCheck.ok) return dCheck;
 
-  const narrative = String(input.narrative || "").trim();
+  const narrative = String(safeInput.narrative || "").trim();
   if (narrative.length < 10 || narrative.length > 4000) {
     return { ok: false, error: "Narrative must be between 10 and 4000 characters." };
   }
@@ -158,20 +156,20 @@ function buildNewCaseRecord(input) {
   const now = new Date().toISOString();
   const caseId = generateCaseId();
   const emergency = detectEmergencyPriority({ practiceArea, narrative });
-  const enrichedAnalysis = enrichAnalysisForChamber(input.analysis || {}, practiceArea);
+  const enrichedAnalysis = enrichAnalysisForChamber(safeInput.analysis || {}, practiceArea);
 
   const record = {
     caseId,
     createdAt: now,
     updatedAt: now,
-    language: input.language === "roman_urdu" ? "roman_urdu" : "en",
+    language: safeInput.language === "roman_urdu" ? "roman_urdu" : "en",
     jurisdiction: jCheck.value,
     practiceArea,
     incidentDate: dCheck.value,
     urgencyLevel: emergency.level,
     emergencyProtocol: emergency,
     narrative,
-    attachments: sanitizeAttachments(input.attachments),
+    attachments: sanitizeAttachments(safeInput.attachments),
     analysis: enrichedAnalysis,
     consentGiven: false,
     consentToken: null,
@@ -181,7 +179,7 @@ function buildNewCaseRecord(input) {
       status: "pending_intake",
       nextHearingDate: null,
       courtRoom: "",
-      nextAction: "Awaiting citizen consent and advocate review.",
+      nextAction: "Awaiting advocate docket review.",
       previousOrders: []
     },
     lawyerVerification: {
@@ -197,7 +195,7 @@ function buildNewCaseRecord(input) {
         actor: "citizen_intake",
         actorRole: "citizen",
         action: "CASE_CREATED",
-        details: `Case initialized in ${jCheck.value.district}, ${jCheck.value.province} under ${practiceArea}. Consent defaults to false.`
+        details: `Case initialized in ${jCheck.value.district}, ${jCheck.value.province} under ${practiceArea}.`
       })
     ]
   };

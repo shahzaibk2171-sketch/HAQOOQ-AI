@@ -239,8 +239,12 @@ async function syncAndCheckHealth() {
     ]);
 
     if (casesRes.status === "fulfilled") {
-      STATE.cases = (casesRes.value.cases || []).filter((c) => c.consentGiven === true);
-      STATE.radar = casesRes.value.limitationRadar || [];
+      const activeChamber = STATE.user?.chamberId;
+      STATE.cases = (casesRes.value.cases || []).filter(
+        (c) => c && c.chamberId === activeChamber && c.source === "chamber"
+      );
+      const ownedIds = new Set(STATE.cases.map((c) => c.caseId));
+      STATE.radar = (casesRes.value.limitationRadar || []).filter((r) => ownedIds.has(r.caseId));
       if (!STATE.selectedCaseId && STATE.cases.length) {
         STATE.selectedCaseId = STATE.cases[0].caseId;
       }
@@ -313,8 +317,8 @@ function navigateModule(mod) {
 
 function triggerPrimaryCta() {
   const m = STATE.module;
-  if (m === "overview") return syncAndCheckHealth();
-  if (m === "docket") return navigateModule("hearings");
+  if (m === "overview") return openAddCaseModal();
+if (m === "docket") return openAddCaseModal();
   if (m === "hearings") return document.getElementById("hearingFormAnchor")?.scrollIntoView({ behavior: "smooth" });
   if (m === "limitation") return navigateModule("docket");
   if (m === "conflicts") return document.getElementById("cgRunCheckBtn")?.click();
@@ -528,6 +532,35 @@ function renderOverview(vp) {
         </div>
       </div>
     </div>
+    <div class="split-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Chamber Notes / Daily Scratchpad</h3>
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveChamberNotes()">Save Notes</button>
+        </div>
+        <div class="panel-body">
+          <textarea id="chamberScratchpad" rows="3" class="input-sm" placeholder="Log chamber reminders, senior counsel notes, or cause-list follow-ups...">${esc(localStorage.getItem(getChamberNotesKey()) || "")}</textarea>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Monthly Collection Target (PKR)</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="saveChamberTarget()">Update Target</button>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="chamberTargetInput" type="number" min="0" step="1000" class="input-sm tabular" value="${Number(localStorage.getItem(getChamberTargetKey()) || 0)}" placeholder="e.g. 500000" />
+          </div>
+          <div class="muted-xs tabular">
+            Collected this month: <strong>${esc(fmtPkr(STATE.billingSummary.collectedThisMonthPKR))}</strong>
+            ${Number(localStorage.getItem(getChamberTargetKey()) || 0) > 0
+              ? `(${Math.min(100, Math.round((Number(STATE.billingSummary.collectedThisMonthPKR || 0) / Number(localStorage.getItem(getChamberTargetKey()))) * 100))}% of target)`
+              : "— enter a monthly PKR goal above to track progress."}
+          </div>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -550,7 +583,9 @@ function renderActiveDocket(vp) {
         <div class="pill-row">
           ${statuses.map((s) => `<button type="button" class="filter-pill ${STATE.docketStatusFilter === s.k ? "active" : ""}" data-status="${esc(s.k)}" onclick="setDocketStatusFilter(this.dataset.status)">${esc(s.l)}</button>`).join("")}
         </div>
+        <div style="display:flex;gap:8px;align-items:center;">
         <span class="muted-xs tabular">${filtered.length} of ${STATE.cases.length} chamber matters</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAddCaseModal()">+ Add Case</button>
       </div>
 
       <div class="panel-body">
@@ -590,6 +625,7 @@ function renderActiveDocket(vp) {
             <p>No active matters match your current search or filter criteria for <code class="mono">${esc(STATE.user?.chamberId)}</code>.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Reset Filters</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openAddCaseModal()">+ Add Case</button>
             </div>
           </div>
         `}
@@ -617,6 +653,7 @@ function renderHearingsModule(vp) {
           <h4>Cause List is Empty</h4>
           <p>No chamber matters match your current filter. Clear search filters to schedule courtrooms and hearing dates.</p>
           <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Clear Filters</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openAddCaseModal()">+ Add Case</button>
         </div>
       </div></div>
     `;
@@ -665,7 +702,7 @@ function renderHearingsModule(vp) {
               </div>
               <div class="field">
                 <label for="modHrAction">Chamber Next Action</label>
-                <input id="modHrAction" type="text" value="${esc(hr.nextAction || "")}" placeholder="e.g. Prepare certified copies &amp; cite precedents" />
+               <input id="modHrAction" type="text" value="${esc(hr.nextAction || "Chamber Next Action")}" placeholder="Chamber Next Action" />
               </div>
             </div>
             <div class="field">

@@ -1,40 +1,97 @@
 // ============================================================================
-// HAQOOQ-AI Advocate Chamber OS Controller (Sprint 3: Multi-Tenant + Tasks + Export)
+// HAQOOQ-AI Advocate Chamber OS — Partner-Grade Workspace Controller
 // ============================================================================
-let chamberUser = null;
-let docketCases = [];
-let limitationRadarRows = [];
-let chamberTasksList = [];
-let chamberBillingSummary = { totalReceivablesPKR: 0, collectedThisMonthPKR: 0, overdueCount: 0, caseSummaries: [] };
-let selectedCaseId = null;
-let activeChamberView = "docket";
-let activeCaseSubTab = "overview";
-let activeEvidenceList = [];
-let activeCaseLedger = null;
+const STATE = {
+  user: null,
+  module: "overview", // overview | docket | hearings | limitation | conflicts | evidence | billing | tasks | drafts | settings
+  cases: [],
+  radar: [],
+  tasks: [],
+  billingSummary: { totalReceivablesPKR: 0, collectedThisMonthPKR: 0, overdueCount: 0, caseSummaries: [] },
+  health: null,
+  selectedCaseId: null,
+  drawerCaseId: null,
+  drawerTab: "brief", // brief | hearings | evidence | billing | audit
+  docketStatusFilter: "",
+  limitationTierFilter: "",
+  taskStatusFilter: "",
+  searchQuery: "",
+  matterFilter: "",
+  caseEvidenceMap: {},
+  caseBillingMap: {},
+  caseConflictsMap: {},
+  activePrecedentKey: "vakalatnama"
+};
 
 const MAX_VAULT_BYTES = 4 * 1024 * 1024;
 const ALLOWED_VAULT_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
 
-function esc(str) {
-  if (str === null || str === undefined) return "";
-  return String(str)
+const MODULE_META = {
+  overview: { title: "Overview", sub: "Chamber KPIs, Today's Cause List & urgent limitation radar", cta: "Sync Docket" },
+  docket: { title: "Active Docket", sub: "Consented matters filtered by court, practice area & status", cta: "Open Cause List" },
+  hearings: { title: "Cause List & Hearings", sub: "Courtrooms, benches, adjournments & next-date orders", cta: "Log Hearing Update" },
+  limitation: { title: "Limitation Radar", sub: "Statutory filing windows, interim stay/bail expiry & verification", cta: "Verify Selected Case" },
+  conflicts: { title: "Conflict & Consent Gate", sub: "Party/CNIC-hash screening, opt-in consent tokens & audit trail", cta: "Run Conflict Check" },
+  evidence: { title: "Evidence Vault", sub: "SHA-256 chain-of-custody seals & integrity verification", cta: "Seal Evidence" },
+  billing: { title: "Billing & Retainers", sub: "Tenant-isolated counsel fee ledger, installments & receipts", cta: "Export Billing CSV" },
+  tasks: { title: "Team Tasks", sub: "Associates & clerks workflow queue with due dates", cta: "+ New Chamber Task" },
+  drafts: { title: "Drafts & Precedents", sub: "Sindh / Pakistan High & District Court templates with local save", cta: "Copy Precedent" },
+  settings: { title: "Advocate Profile & Settings", sub: "Bar Council availability, backups & session controls", cta: "Export JSON Backup" }
+};
+
+const PRECEDENTS = {
+  vakalatnama: {
+    title: "Vakalatnama (Power of Attorney — Sindh / District Courts)",
+    body: `IN THE COURT OF [COURT_NAME], [DISTRICT]\nCase / Suit / Petition No. ________ of 2027\n\n[CLIENT_NAME] ................................. Petitioner / Plaintiff\nVERSUS\n[OPPOSING_PARTY] ............................ Respondent / Defendant\n\nVAKALATNAMA\n\nI/We, [CLIENT_NAME], adult, Muslim/Citizen of Pakistan, resident of [JURISDICTION], do hereby appoint and retain [ADVOCATE_NAME] (Bar License: [BAR_ID]) to appear, act, plead, file applications, compromises, withdraw, receive copies, and prosecute/defend the above-titled matter on my/our behalf in all stages.\n\nAccepted by Advocate: ____________________\nSignature / Thumb Impression of Client: ____________________\nCNIC: ____________________   Date: [TODAY]`
+  },
+  crpc22a: {
+    title: "Application u/s 22-A & 22-B CrPC 1898 (Refusal to Register FIR)",
+    body: `IN THE COURT OF LEARNED SESSIONS JUDGE / EX-OFFICIO JUSTICE OF PEACE, [DISTRICT]\nCr. Misc. Application No. ________ of 2027\n\n[CLIENT_NAME] r/o [JURISDICTION] .................. Applicant\nVERSUS\n1. SSP / District Police Officer, [DISTRICT]\n2. SHO, Police Station [AREA] ....................... Respondents\n\nAPPLICATION UNDER SECTION 22-A & 22-B CR.P.C. 1898\n\nRespectfully Sheweth:\n1. That the Applicant suffered a cognizable offence on [INCIDENT_DATE] (Case Ref: [CASE_ID]).\n2. Brief Facts: [NARRATIVE]\n3. That despite approaching Respondent No. 2, the SHO has failed/refused to register FIR u/s 154 CrPC 1898.\n\nPRAYER: It is respectfully prayed that Respondent No. 2 be directed to record the statement of the Applicant and register FIR strictly in accordance with law.\n\nApplicant through Counsel: [ADVOCATE_NAME] ([BAR_ID])\nDate: [TODAY]`
+  },
+  stay_o39: {
+    title: "Injunction Application u/o XXXIX Rules 1 & 2 CPC 1908",
+    body: `IN THE COURT OF SENIOR CIVIL JUDGE, [DISTRICT]\nCivil Suit No. ________ of 2027 (Ref: [CASE_ID])\n\n[CLIENT_NAME] vs. [OPPOSING_PARTY]\n\nAPPLICATION UNDER ORDER XXXIX RULES 1 & 2 READ WITH SECTION 151 CPC 1908\n\n1. That the Plaintiff holds a prima facie arguable case regarding property/subject matter situated in [JURISDICTION].\n2. That balance of convenience lies in favour of the Plaintiff and irreparable loss shall be caused if status quo is not maintained.\n\nPRAYER: Restrain the Defendants from dispossessing, alienating, or altering the suit property till final disposal of the suit.\n\nThrough Counsel: [ADVOCATE_NAME]   Date: [TODAY]`
+  },
+  adjournment: {
+    title: "Application for Adjournment / Exemption from Personal Appearance",
+    body: `IN THE COURT OF [COURT_NAME], [DISTRICT]\nMatter Ref: [CASE_ID]   Fixed for: [HEARING_DATE]\n\n[CLIENT_NAME] vs. [OPPOSING_PARTY]\n\nAPPLICATION FOR ADJOURNMENT\n\nRespectfully submitted that Counsel for the [CLIENT_NAME] is engaged before the Honourable High Court / unavailable due to unavoidable official engagement. In the interest of justice, the matter may kindly be adjourned to a short date.\n\nSubmitted by: [ADVOCATE_NAME] ([BAR_ID])   Date: [TODAY]`
+  },
+  legal_notice: {
+    title: "Formal Legal Demand Notice (Civil / Consumer / Cheque)",
+    body: `LEGAL NOTICE\nRef: [CASE_ID]   Date: [TODAY]\nTo: [OPPOSING_PARTY]\n\nUnder instructions from my client [CLIENT_NAME] of [JURISDICTION], you are hereby notified regarding the incident dated [INCIDENT_DATE]:\n[NARRATIVE]\n\nYou are called upon to rectify/settle the lawful claim within 15 days of receipt of this Notice, failing which my client shall initiate civil/criminal proceedings at your sole risk and cost.\n\n[ADVOCATE_NAME] — Advocate High Court ([BAR_ID])`
+  }
+};
+
+// ============================================================================
+// Utilities & Error Banner
+// ============================================================================
+function esc(v) {
+  if (v === null || v === undefined) return "";
+  return String(v)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function formatPkr(amount) {
-  return `PKR ${Number(amount || 0).toLocaleString("en-PK")}`;
+function fmtPkr(n) {
+  return `PKR ${Number(n || 0).toLocaleString("en-PK")}`;
 }
 
-function showChamberAlert(msg, isInfo = false) {
-  const el = document.getElementById("chamberAlert");
-  el.className = isInfo ? "alert-box info" : "alert-box";
-  el.textContent = msg;
-  el.classList.remove("hidden");
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
 }
 
-function hideChamberAlert() {
-  document.getElementById("chamberAlert").classList.add("hidden");
+function showBanner(msg, type = "error") {
+  const wrap = document.getElementById("globalAlertWrap");
+  const el = document.getElementById("globalAlertBanner");
+  if (!wrap || !el) return;
+  const cls = type === "success" ? "banner banner-success" : type === "warn" ? "banner banner-warn" : "banner banner-error";
+  el.className = cls;
+  el.innerHTML = `<span>${esc(msg)}</span><button type="button" class="banner-close" onclick="hideBanner()">&times;</button>`;
+  wrap.classList.remove("hidden");
+}
+
+function hideBanner() {
+  document.getElementById("globalAlertWrap")?.classList.add("hidden");
 }
 
 function fileToBase64(file) {
@@ -50,55 +107,82 @@ function fileToBase64(file) {
   });
 }
 
+async function apiJson(url, options = {}) {
+  const resp = await fetch(url, { cache: "no-store", ...options });
+  if (resp.status === 401) {
+    showLoginGate();
+    throw Object.assign(new Error("Chamber session expired. Please sign in again."), { isAuth: true });
+  }
+  const text = await resp.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Invalid response from ${url} (HTTP ${resp.status}).`);
+  }
+  if (!resp.ok) {
+    throw new Error(data?.error || `Request failed (HTTP ${resp.status}).`);
+  }
+  return data;
+}
+
 // ============================================================================
-// Multi-Tenant RBAC Session & View Routing
+// Authentication & Shell Initialization
 // ============================================================================
 async function checkChamberSession() {
   try {
     const resp = await fetch("/api/chamber-auth", { cache: "no-store" });
     const data = await resp.json();
-    if (data.authenticated && data.user) enterWorkspace(data.user);
-    else showLogin();
-  } catch {
-    showLogin();
+    if (data.authenticated && data.user) {
+      enterChamberApp(data.user);
+    } else {
+      showLoginGate();
+    }
+  } catch (err) {
+    showLoginGate();
+    const errEl = document.getElementById("chamberLoginError");
+    if (errEl) {
+      errEl.textContent = err?.message || "Unable to verify session.";
+      errEl.classList.remove("hidden");
+    }
   }
 }
 
-function showLogin() {
-  chamberUser = null;
-  docketCases = [];
-  limitationRadarRows = [];
-  chamberTasksList = [];
-  selectedCaseId = null;
-  document.getElementById("chamberLoginSection").classList.remove("hidden");
-  document.getElementById("chamberWorkspace").classList.add("hidden");
-  document.getElementById("chamberSessionBar").classList.add("hidden");
+function showLoginGate() {
+  STATE.user = null;
+  document.getElementById("chamberLoginView").classList.remove("hidden");
+  document.getElementById("chamberAppShell").classList.add("hidden");
 }
 
-function enterWorkspace(user) {
-  chamberUser = user;
-  document.getElementById("chamberLoginSection").classList.add("hidden");
-  document.getElementById("chamberWorkspace").classList.remove("hidden");
-  document.getElementById("chamberSessionBar").classList.remove("hidden");
-  document.getElementById("chamberUserBadge").textContent = `${user.name} • ${user.role} • ${user.chamberId}`;
-  document.getElementById("activeTenantTag").textContent = `Chamber Tenant: ${user.chamberId}`;
+function enterChamberApp(user) {
+  STATE.user = user;
+  document.getElementById("chamberLoginView").classList.add("hidden");
+  document.getElementById("chamberAppShell").classList.remove("hidden");
 
-  const isClerk = user.role === "chamber_clerk";
-  document.getElementById("exportJsonBtn").classList.toggle("hidden", isClerk);
-  document.getElementById("exportCsvBtn").classList.toggle("hidden", isClerk);
+  const chamberSel = document.getElementById("activeChamberDisplay");
+  if (chamberSel) {
+    chamberSel.innerHTML = `<option value="${esc(user.chamberId)}">${esc(user.chamberId)}</option><option value="__switch__">Switch Chamber ID...</option>`;
+    chamberSel.value = user.chamberId;
+  }
 
-  loadChamberDocket();
+  document.getElementById("sidebarUserCard").innerHTML = `
+    <strong>${esc(user.name)}</strong>
+    <small>${esc(user.role)} • ${esc(user.chamberId)}</small>
+  `;
+
+  syncAndCheckHealth();
+}
+
+function handleChamberSwitchPrompt(val) {
+  if (val === "__switch__") {
+    chamberLogout();
+  }
 }
 
 async function handleChamberLogin(e) {
   e.preventDefault();
   const errEl = document.getElementById("chamberLoginError");
   errEl.classList.add("hidden");
-
-  const chamberId = document.getElementById("chamberIdInput").value.trim();
-  const email = document.getElementById("chamberEmail").value.trim();
-  const passcode = document.getElementById("chamberPasscode").value;
-  const role = document.getElementById("chamberRoleSelect").value;
   const btn = document.getElementById("chamberLoginBtn");
   btn.disabled = true;
 
@@ -106,11 +190,17 @@ async function handleChamberLogin(e) {
     const resp = await fetch("/api/chamber-auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "login", chamberId, email, passcode, role })
+      body: JSON.stringify({
+        action: "login",
+        chamberId: document.getElementById("chamberIdInput").value.trim(),
+        email: document.getElementById("chamberEmail").value.trim(),
+        passcode: document.getElementById("chamberPasscode").value,
+        role: document.getElementById("chamberRoleSelect").value
+      })
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Login failed.");
-    enterWorkspace(data.user);
+    if (!resp.ok) throw new Error(data?.error || "Authentication failed.");
+    enterChamberApp(data.user);
   } catch (err) {
     errEl.textContent = err?.message || "Chamber login failed.";
     errEl.classList.remove("hidden");
@@ -127,338 +217,1282 @@ async function chamberLogout() {
       body: JSON.stringify({ action: "logout" })
     });
   } finally {
-    showLogin();
+    showLoginGate();
   }
 }
 
-function switchChamberView(view) {
-  activeChamberView = view;
-  document.getElementById("tabDocketBtn").classList.toggle("active", view === "docket");
-  document.getElementById("tabLimitationBtn").classList.toggle("active", view === "limitation");
-  document.getElementById("tabBillingOverviewBtn").classList.toggle("active", view === "billing");
-  document.getElementById("tabTasksBtn").classList.toggle("active", view === "tasks");
+// ============================================================================
+// Sync & Health Check
+// ============================================================================
+async function syncAndCheckHealth() {
+  hideBanner();
+  const dot = document.getElementById("healthDot");
+  const lbl = document.getElementById("healthLabel");
+  lbl.textContent = "Syncing";
 
-  document.getElementById("chamberViewDocket").classList.toggle("hidden", view !== "docket");
-  document.getElementById("chamberViewLimitation").classList.toggle("hidden", view !== "limitation");
-  document.getElementById("chamberViewBilling").classList.toggle("hidden", view !== "billing");
-  document.getElementById("chamberViewTasks").classList.toggle("hidden", view !== "tasks");
+  try {
+    const [casesRes, billingRes, tasksRes, healthRes] = await Promise.allSettled([
+      apiJson("/api/cases"),
+      apiJson("/api/billing"),
+      apiJson("/api/chamber-tasks"),
+      fetch("/api/health", { cache: "no-store" }).then(async (r) => ({ ok: r.ok, data: await r.json() }))
+    ]);
+
+    if (casesRes.status === "fulfilled") {
+      STATE.cases = (casesRes.value.cases || []).filter((c) => c.consentGiven === true);
+      STATE.radar = casesRes.value.limitationRadar || [];
+      if (!STATE.selectedCaseId && STATE.cases.length) {
+        STATE.selectedCaseId = STATE.cases[0].caseId;
+      }
+    } else if (!casesRes.reason?.isAuth) {
+      showBanner(`Docket sync error: ${casesRes.reason?.message}`);
+    }
+
+    if (billingRes.status === "fulfilled" && billingRes.value.summary) {
+      STATE.billingSummary = billingRes.value.summary;
+    } else if (billingRes.status === "rejected" && !billingRes.reason?.isAuth) {
+      showBanner(`Billing sync error: ${billingRes.reason?.message}`);
+    }
+
+    if (tasksRes.status === "fulfilled") {
+      STATE.tasks = tasksRes.value.tasks || [];
+    }
+
+    if (healthRes.status === "fulfilled") {
+      STATE.health = healthRes.value.data;
+      const isReady = STATE.health?.status === "ready";
+      dot.className = `health-dot ${isReady ? "ready" : "degraded"}`;
+      lbl.textContent = isReady ? `Live • ${STATE.health.storage?.driver || "ok"}` : "Degraded";
+    } else {
+      dot.className = "health-dot error";
+      lbl.textContent = "Offline";
+    }
+
+    updateSidebarBadges();
+    renderCurrentModule();
+    if (STATE.drawerCaseId) renderDrawerBody(STATE.drawerCaseId);
+  } catch (err) {
+    dot.className = "health-dot error";
+    lbl.textContent = "Error";
+    showBanner(err?.message || "Sync failed.");
+  }
 }
 
-function switchCaseSubTab(tab) {
-  activeCaseSubTab = tab;
-  ["overview", "hearing", "billing"].forEach((t) => {
-    document.getElementById(`subtab-btn-${t}`)?.classList.toggle("active", t === tab);
-    document.getElementById(`subtab-pane-${t}`)?.classList.toggle("hidden", t !== tab);
+function updateSidebarBadges() {
+  document.getElementById("navCountDocket").textContent = STATE.cases.length;
+  const criticalCount = STATE.radar.filter((r) => r.urgencyStatus === "CRITICAL").length;
+  const critEl = document.getElementById("navCountCritical");
+  critEl.textContent = criticalCount;
+  critEl.classList.toggle("hidden", criticalCount === 0);
+  document.getElementById("navCountTasks").textContent = STATE.tasks.filter((t) => t.status !== "done").length;
+}
+
+// ============================================================================
+// Navigation, Filtering & Top Command Bar
+// ============================================================================
+function toggleMobileSidebar(open) {
+  document.getElementById("chamberSidebar")?.classList.toggle("open", open);
+  document.getElementById("sidebarBackdrop")?.classList.toggle("hidden", !open);
+}
+
+function navigateModule(mod) {
+  STATE.module = mod;
+  toggleMobileSidebar(false);
+
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.module === mod);
+  });
+
+  const meta = MODULE_META[mod] || MODULE_META.overview;
+  document.getElementById("cmdModuleTitle").textContent = meta.title;
+  document.getElementById("cmdModuleSub").textContent = `${STATE.user?.chamberId || "chamber"} • ${meta.sub}`;
+  document.getElementById("cmdPrimaryCta").textContent = meta.cta;
+
+  renderCurrentModule();
+}
+
+function triggerPrimaryCta() {
+  const m = STATE.module;
+  if (m === "overview") return syncAndCheckHealth();
+  if (m === "docket") return navigateModule("hearings");
+  if (m === "hearings") return document.getElementById("hearingFormAnchor")?.scrollIntoView({ behavior: "smooth" });
+  if (m === "limitation") return document.getElementById("limVerifyBtn")?.click() || navigateModule("docket");
+  if (m === "conflicts") return document.getElementById("cgRunCheckBtn")?.click();
+  if (m === "evidence") return document.getElementById("evUploadInput")?.click();
+  if (m === "billing") return exportChamberBackup("csv");
+  if (m === "tasks") return document.getElementById("tskTitle")?.focus();
+  if (m === "drafts") return copyPrecedentText();
+  if (m === "settings") return exportChamberBackup("json");
+}
+
+function handleGlobalFilterChange() {
+  STATE.searchQuery = (document.getElementById("globalSearchInput")?.value || "").trim().toLowerCase();
+  STATE.matterFilter = document.getElementById("globalMatterFilter")?.value || "";
+  renderCurrentModule();
+}
+
+function resetGlobalFilters() {
+  STATE.searchQuery = "";
+  STATE.matterFilter = "";
+  STATE.docketStatusFilter = "";
+  STATE.limitationTierFilter = "";
+  STATE.taskStatusFilter = "";
+  document.getElementById("globalSearchInput").value = "";
+  document.getElementById("globalMatterFilter").value = "";
+  renderCurrentModule();
+}
+
+function getFilteredCases() {
+  return STATE.cases.filter((c) => {
+    if (STATE.docketStatusFilter && (c.hearingRadar?.status || "pending_intake") !== STATE.docketStatusFilter) return false;
+    if (STATE.matterFilter === "sindh_hyd") {
+      const hay = `${c.jurisdiction?.province || ""} ${c.jurisdiction?.district || ""}`.toLowerCase();
+      if (!hay.includes("sindh") && !hay.includes("hyderabad")) return false;
+    } else if (STATE.matterFilter && c.practiceArea !== STATE.matterFilter) {
+      return false;
+    }
+    if (STATE.searchQuery) {
+      const lawsTxt = (c.analysis?.applicable_laws || []).map((l) => `${l.code} ${l.title}`).join(" ");
+      const blob = `${c.caseId} ${c.jurisdiction?.province} ${c.jurisdiction?.district} ${c.jurisdiction?.tehsilOrArea} ${c.practiceArea} ${c.analysis?.issue_summary} ${c.narrative} ${lawsTxt}`.toLowerCase();
+      if (!blob.includes(STATE.searchQuery)) return false;
+    }
+    return true;
   });
 }
 
-function exportChamberBackup(format) {
-  if (!chamberUser || chamberUser.role === "chamber_clerk") {
-    return showChamberAlert("Only Advocates may export Chamber backups.");
+function getCaseDisplayDate(c) {
+  return c.hearingRadar?.hearingDate || c.hearingRadar?.nextHearingDate || null;
+}
+
+function urgencyBadge(u) {
+  if (u === "CRITICAL") return "badge badge-crimson";
+  if (u === "UPCOMING") return "badge badge-gold";
+  return "badge badge-emerald";
+}
+
+function statusBadge(s) {
+  if (s === "upcoming") return "badge badge-emerald";
+  if (s === "adjourned") return "badge badge-gold";
+  if (s === "order_passed") return "badge badge-navy";
+  return "badge badge-slate";
+}
+
+function getSelectedCase() {
+  const filtered = getFilteredCases();
+  const found = filtered.find((c) => c.caseId === STATE.selectedCaseId) || STATE.cases.find((c) => c.caseId === STATE.selectedCaseId);
+  if (found) return found;
+  if (filtered.length) {
+    STATE.selectedCaseId = filtered[0].caseId;
+    return filtered[0];
   }
-  window.open(`/api/export?format=${encodeURIComponent(format)}`, "_blank", "noopener,noreferrer");
+  return null;
 }
 
-// ============================================================================
-// Load Tenant-Scoped Docket, Radar, Billing & Team Tasks
-// ============================================================================
-async function loadChamberDocket() {
-  hideChamberAlert();
-  const status = document.getElementById("docketStatusFilter").value;
-  const practiceArea = document.getElementById("docketAreaFilter").value;
-  const params = new URLSearchParams();
-  if (status) params.set("status", status);
-  if (practiceArea) params.set("practiceArea", practiceArea);
-
-  try {
-    const [casesResp, billingResp, tasksResp] = await Promise.all([
-      fetch(`/api/cases?${params.toString()}`, { cache: "no-store" }),
-      fetch("/api/billing", { cache: "no-store" }),
-      fetch("/api/chamber-tasks", { cache: "no-store" })
-    ]);
-
-    if (casesResp.status === 401 || billingResp.status === 401 || tasksResp.status === 401) return showLogin();
-
-    const casesData = await casesResp.json();
-    if (!casesResp.ok) throw new Error(casesData?.error || "Failed to load docket.");
-
-    docketCases = (Array.isArray(casesData.cases) ? casesData.cases : []).filter((c) => c.consentGiven === true);
-    limitationRadarRows = Array.isArray(casesData.limitationRadar) ? casesData.limitationRadar : [];
-
-    if (billingResp.ok) {
-      const billingData = await billingResp.json();
-      if (billingData?.summary) chamberBillingSummary = billingData.summary;
-    }
-    if (tasksResp.ok) {
-      const tasksData = await tasksResp.json();
-      chamberTasksList = Array.isArray(tasksData.tasks) ? tasksData.tasks : [];
-    }
-
-    renderRadarCounters();
-    renderDocketList();
-    renderLimitationRadarView();
-    renderBillingSummaryView();
-    populateTaskCaseSelect();
-    renderChamberTasksList();
-
-    if (docketCases.length > 0) {
-      const targetId = docketCases.some((c) => c.caseId === selectedCaseId) ? selectedCaseId : docketCases[0].caseId;
-      await selectCase(targetId);
-    } else {
-      selectedCaseId = null;
-      document.getElementById("caseInspector").innerHTML = `<p style="color:var(--text-muted);font-size:13px;">No consented cases for chamber '${esc(chamberUser?.chamberId)}'.</p>`;
-    }
-  } catch (err) {
-    showChamberAlert(err?.message || "Unable to load Chamber workspace.");
-  }
-}
-
-function urgencyBadgeClass(urgency) {
-  if (urgency === "CRITICAL") return "gold-badge";
-  if (urgency === "UPCOMING") return "navy-code-badge";
-  return "emerald-badge";
-}
-
-function renderRadarCounters() {
-  const criticalCount = limitationRadarRows.filter((r) => r.urgencyStatus === "CRITICAL").length;
-  const upcomingCount = limitationRadarRows.filter((r) => r.urgencyStatus === "UPCOMING").length;
-  const openTasks = chamberTasksList.filter((t) => t.status !== "done").length;
-
-  document.getElementById("radarCounters").innerHTML = `
-    <span class="navy-code-badge">Consented Docket: ${docketCases.length}</span>
-    <span class="gold-badge" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;">CRITICAL (&le;3d): ${criticalCount}</span>
-    <span class="gold-badge">UPCOMING (&le;14d): ${upcomingCount}</span>
-    <span class="emerald-badge">Open Team Tasks: ${openTasks}</span>
-  `;
-
-  document.getElementById("billingKpiBar").innerHTML = `
-    <span class="navy-code-badge">Receivables: ${esc(formatPkr(chamberBillingSummary.totalReceivablesPKR))}</span>
-    <span class="emerald-badge">Collected This Month: ${esc(formatPkr(chamberBillingSummary.collectedThisMonthPKR))}</span>
-    <span class="gold-badge">Overdue Installments: ${chamberBillingSummary.overdueCount || 0}</span>
+function caseSelectorHtml(selectedId, onChangeFnName) {
+  if (!STATE.cases.length) return "";
+  return `
+    <select class="cmd-select" onchange="${onChangeFnName}(this.value)" aria-label="Select Active Case">
+      ${STATE.cases.map((c) => `<option value="${esc(c.caseId)}" ${c.caseId === selectedId ? "selected" : ""}>${esc(c.caseId)} — ${esc((c.analysis?.issue_summary || c.practiceArea).slice(0, 48))}</option>`).join("")}
+    </select>
   `;
 }
 
-function renderDocketList() {
-  const listEl = document.getElementById("docketList");
-  if (!docketCases.length) {
-    listEl.innerHTML = `<p style="font-size:12px;color:var(--text-muted);">No consented cases yet.</p>`;
-    return;
-  }
-  listEl.innerHTML = docketCases.map((c) => {
-    const urg = c.hearingRadar?.urgencyStatus || "NORMAL";
-    const days = c.hearingRadar?.daysRemaining;
-    const daysText = typeof days === "number" ? (days < 0 ? `${Math.abs(days)}d overdue` : `${days}d left`) : "No deadline";
-    const conflictStatus = c.conflictGate?.status;
-    return `
-      <div class="docket-item ${c.caseId === selectedCaseId ? "active" : ""}" data-case-id="${esc(c.caseId)}" onclick="selectCaseFromEl(this)">
-        <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;">
-          <code class="mono-code" style="font-size:11px;font-weight:700;">${esc(c.caseId)}</code>
-          <span class="${urgencyBadgeClass(urg)}">${esc(urg)} • ${esc(daysText)}</span>
-        </div>
-        <div style="font-weight:700;font-size:13px;margin:5px 0 3px;color:var(--navy);">${esc(c.analysis?.issue_summary || c.practiceArea)}</div>
-        <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">${esc(c.jurisdiction?.district)}, ${esc(c.jurisdiction?.province)} • ${esc(c.hearingRadar?.status || "pending_intake")}</div>
-        <span class="${conflictStatus === "CLEAR" || conflictStatus === "OVERRIDDEN" ? "emerald-badge" : "navy-code-badge"}">${conflictStatus ? `Conflict: ${esc(conflictStatus)}` : "Conflict Unchecked"}</span>
-      </div>`;
-  }).join("");
+// ============================================================================
+// Module Dispatcher
+// ============================================================================
+function renderCurrentModule() {
+  const vp = document.getElementById("moduleViewport");
+  if (!vp) return;
+  const mod = STATE.module;
+  if (mod === "overview") return renderOverview(vp);
+  if (mod === "docket") return renderActiveDocket(vp);
+  if (mod === "hearings") return renderHearingsModule(vp);
+  if (mod === "limitation") return renderLimitationModule(vp);
+  if (mod === "conflicts") return renderConflictsModule(vp);
+  if (mod === "evidence") return renderEvidenceModule(vp);
+  if (mod === "billing") return renderBillingModule(vp);
+  if (mod === "tasks") return renderTasksModule(vp);
+  if (mod === "drafts") return renderDraftsModule(vp);
+  if (mod === "settings") return renderSettingsModule(vp);
 }
 
-function renderLimitationRadarView() {
-  const host = document.getElementById("limitationRadarTable");
-  if (!limitationRadarRows.length) {
-    host.innerHTML = `<p style="font-size:13px;color:var(--text-muted);">No consented cases in Limitation Radar.</p>`;
-    return;
-  }
-  host.innerHTML = limitationRadarRows.map((r) => {
-    const daysTxt = typeof r.daysRemaining === "number" ? (r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d OVERDUE` : `${r.daysRemaining}d left`) : "No date";
-    const bgStyle = r.urgencyStatus === "CRITICAL" ? "background:#fef2f2;border-color:#fecaca;" : r.urgencyStatus === "UPCOMING" ? "background:#fffbeb;border-color:#fde68a;" : "";
-    return `
-      <div class="audit-row" style="${bgStyle}display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;">
-        <div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
-            <span class="${urgencyBadgeClass(r.urgencyStatus)}">${esc(r.urgencyStatus)} • ${esc(daysTxt)}</span>
-            <code class="mono-code">${esc(r.caseId)}</code>
-            <span class="navy-code-badge">${esc(r.deadlineType)}</span>
-          </div>
-          <strong style="font-size:13.5px;color:var(--navy);">${esc(r.issueSummary)}</strong>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">Hearing: <strong>${esc(r.hearingDate || "—")}</strong> • Interim Expiry: <strong>${esc(r.interimOrderExpiry || "—")}</strong> • Adjournments: <strong>${r.adjournmentCount || 0}</strong></div>
-        </div>
-        <button type="button" class="btn btn-navy" data-case-id="${esc(r.caseId)}" onclick="openRadarCase(this.dataset.caseId, 'hearing')">Open Case</button>
-      </div>`;
-  }).join("");
-}
+// ============================================================================
+// 1. OVERVIEW MODULE
+// ============================================================================
+function renderOverview(vp) {
+  const filtered = getFilteredCases();
+  const today = todayIso();
+  const todaysHearings = filtered.filter((c) => getCaseDisplayDate(c) === today);
+  const upcomingHearings = filtered
+    .filter((c) => getCaseDisplayDate(c))
+    .sort((a, b) => String(getCaseDisplayDate(a)).localeCompare(String(getCaseDisplayDate(b))))
+    .slice(0, 6);
 
-function renderBillingSummaryView() {
-  const host = document.getElementById("billingSummaryTable");
-  const rows = chamberBillingSummary.caseSummaries || [];
-  if (!rows.length) {
-    host.innerHTML = `<p style="font-size:13px;color:var(--text-muted);">No consented cases available for billing.</p>`;
-    return;
-  }
-  host.innerHTML = rows.map((row) => `
-    <div class="audit-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;">
-      <div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
-          <code class="mono-code">${esc(row.caseId)}</code>
-          <span class="navy-code-badge">${esc(row.district)}</span>
-        </div>
-        <strong style="font-size:13px;color:var(--navy);">${esc(row.issueSummary)}</strong>
-        <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">Agreed: <strong>${esc(formatPkr(row.totalAgreedFeePKR))}</strong> • Paid: <strong>${esc(formatPkr(row.totalPaidPKR))}</strong> • Balance: <strong style="color:#b45309;">${esc(formatPkr(row.balanceDuePKR))}</strong> • Expenses: <strong>${esc(formatPkr(row.totalExpensesPKR))}</strong></div>
+  const urgentAlerts = STATE.radar.filter((r) => r.urgencyStatus === "CRITICAL" || r.urgencyStatus === "UPCOMING").slice(0, 6);
+  const openTasksCount = STATE.tasks.filter((t) => t.status !== "done").length;
+
+  vp.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Active Consented Docket</div>
+        <div class="kpi-val tabular">${filtered.length}</div>
+        <div class="kpi-meta">Tenant: <span class="mono">${esc(STATE.user?.chamberId)}</span></div>
       </div>
-      <button type="button" class="btn btn-emerald" data-case-id="${esc(row.caseId)}" onclick="openRadarCase(this.dataset.caseId, 'billing')">Manage Ledger</button>
-    </div>`).join("");
+      <div class="kpi-card">
+        <div class="kpi-label">Urgent Limitation Alerts</div>
+        <div class="kpi-val tabular">${urgentAlerts.length}</div>
+        <div class="kpi-meta">${STATE.radar.filter((r) => r.urgencyStatus === "CRITICAL").length} critical (&le;3 days)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Open Team Tasks</div>
+        <div class="kpi-val tabular">${openTasksCount}</div>
+        <div class="kpi-meta">${STATE.tasks.filter((t) => t.status === "done").length} completed</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Net Fee Receivables</div>
+        <div class="kpi-val tabular">${esc(fmtPkr(STATE.billingSummary.totalReceivablesPKR))}</div>
+        <div class="kpi-meta">Collected this month: ${esc(fmtPkr(STATE.billingSummary.collectedThisMonthPKR))}</div>
+      </div>
+    </div>
+
+    <div class="split-grid">
+      <!-- Today's Cause List / Upcoming Court Dates -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Today's Cause List &amp; Upcoming Dates (${todaysHearings.length} today)</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('hearings')">Full Cause List</button>
+        </div>
+        <div class="panel-body">
+          ${upcomingHearings.length ? `
+            <div class="table-wrap">
+              <table class="legal-table">
+                <thead><tr><th>Date</th><th>Case</th><th>Court / Bench</th><th>Status</th></tr></thead>
+                <tbody>
+                  ${upcomingHearings.map((c) => `
+                    <tr class="row-clickable" data-case-id="${esc(c.caseId)}" onclick="openCaseDrawer(this.dataset.caseId)">
+                      <td class="mono tabular">${esc(getCaseDisplayDate(c))}</td>
+                      <td><strong>${esc(c.caseId)}</strong><br/><span class="muted-xs">${esc((c.analysis?.issue_summary || "").slice(0, 44))}</span></td>
+                      <td>${esc(c.hearingRadar?.courtRoom || c.jurisdiction?.district || "—")}</td>
+                      <td><span class="${statusBadge(c.hearingRadar?.status)}">${esc(c.hearingRadar?.status || "pending_intake")}</span></td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="empty-state">
+              <h4>No Hearings Scheduled Yet</h4>
+              <p>Consented cases appear in your Cause List once an advocate assigns a hearing date and courtroom.</p>
+              <button type="button" class="btn btn-primary btn-sm" onclick="navigateModule('hearings')">Schedule First Hearing</button>
+            </div>
+          `}
+        </div>
+      </div>
+
+      <!-- Urgent Limitation Alerts + Quick Actions -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Urgent Limitation Alerts &amp; Quick Actions</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('limitation')">Open Radar</button>
+        </div>
+        <div class="panel-body">
+          ${urgentAlerts.length ? `
+            <div class="list-stack">
+              ${urgentAlerts.map((r) => `
+                <div class="item-card">
+                  <div class="item-card-row">
+                    <span class="mono"><strong>${esc(r.caseId)}</strong></span>
+                    <span class="${urgencyBadge(r.urgencyStatus)} tabular">${esc(r.urgencyStatus)} • ${typeof r.daysRemaining === "number" ? (r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d overdue` : `${r.daysRemaining}d left`) : "N/A"}</span>
+                  </div>
+                  <div style="font-size:13px;font-weight:600;">${esc(r.issueSummary)}</div>
+                  <div class="item-card-row muted-xs">
+                    <span>${esc(r.deadlineType)} • ${esc(r.nearestDeadlineDate || "—")}</span>
+                    <button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(r.caseId)}" onclick="openCaseDrawer(this.dataset.caseId)">Inspect</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="empty-state">
+              <h4>No Critical or Upcoming Expiries</h4>
+              <p>All active consented matters are currently beyond the 14-day alert window, or no statutory deadlines are active yet.</p>
+              <a href="/" class="btn btn-secondary btn-sm">Open Citizen Intake (/)</a>
+            </div>
+          `}
+
+          <div style="padding-top:10px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('conflicts')">Run Conflict Gate</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('tasks')">Assign Team Task</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('drafts')">Vakalatnama &amp; Drafts</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 // ============================================================================
-// Team Task Queue (Tenant-Scoped)
+// 2. ACTIVE DOCKET MODULE (Table + Slide-Over Drawer)
 // ============================================================================
-function populateTaskCaseSelect() {
-  const sel = document.getElementById("tskCaseId");
-  if (!sel) return;
-  const currentVal = sel.value;
-  sel.innerHTML = `<option value="">General Chamber Task</option>` +
-    docketCases.map((c) => `<option value="${esc(c.caseId)}">${esc(c.caseId)} — ${esc((c.analysis?.issue_summary || "").slice(0, 45))}</option>`).join("");
-  sel.value = currentVal;
+function renderActiveDocket(vp) {
+  const filtered = getFilteredCases();
+  const statuses = [
+    { k: "", l: "All Statuses" },
+    { k: "pending_intake", l: "Pending Intake" },
+    { k: "upcoming", l: "Upcoming" },
+    { k: "adjourned", l: "Adjourned" },
+    { k: "order_passed", l: "Order Passed" }
+  ];
+
+  vp.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pill-row">
+          ${statuses.map((s) => `<button type="button" class="filter-pill ${STATE.docketStatusFilter === s.k ? "active" : ""}" data-status="${esc(s.k)}" onclick="setDocketStatusFilter(this.dataset.status)">${esc(s.l)}</button>`).join("")}
+        </div>
+        <span class="muted-xs tabular">${filtered.length} of ${STATE.cases.length} consented briefs</span>
+      </div>
+
+      <div class="panel-body">
+        ${filtered.length ? `
+          <div class="table-wrap">
+            <table class="legal-table">
+              <thead>
+                <tr>
+                  <th>Case ID</th>
+                  <th>Matter &amp; Jurisdiction</th>
+                  <th>Practice Area</th>
+                  <th>Hearing / Status</th>
+                  <th>Conflict Gate</th>
+                  <th>Verification</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map((c) => `
+                  <tr class="row-clickable" data-case-id="${esc(c.caseId)}" onclick="openCaseDrawer(this.dataset.caseId)">
+                    <td class="mono tabular"><strong>${esc(c.caseId)}</strong><br/><span class="muted-xs">${esc(c.incidentDate)}</span></td>
+                    <td><strong>${esc(c.analysis?.issue_summary || "Consented Matter")}</strong><br/><span class="muted-xs">${esc(c.jurisdiction?.tehsilOrArea ? `${c.jurisdiction.tehsilOrArea}, ` : "")}${esc(c.jurisdiction?.district)}, ${esc(c.jurisdiction?.province)}</span></td>
+                    <td><span class="badge badge-slate">${esc(c.practiceArea)}</span></td>
+                    <td>
+                      <span class="${statusBadge(c.hearingRadar?.status)}">${esc(c.hearingRadar?.status || "pending_intake")}</span><br/>
+                      <span class="muted-xs tabular">${esc(getCaseDisplayDate(c) || "No date")}</span>
+                    </td>
+                    <td><span class="${c.conflictGate?.status === "CLEAR" || c.conflictGate?.status === "OVERRIDDEN" ? "badge badge-emerald" : c.conflictGate?.status ? "badge badge-gold" : "badge badge-slate"}">${esc(c.conflictGate?.status || "UNCHECKED")}</span></td>
+                    <td><span class="${c.lawyerVerification?.verified ? "badge badge-emerald" : "badge badge-gold"}">${c.lawyerVerification?.verified ? "Verified" : "Pending Override"}</span></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(c.caseId)}" onclick="event.stopPropagation(); openCaseDrawer(this.dataset.caseId)">Open Drawer</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="empty-state">
+            <h4>No Consented Cases Match Current View</h4>
+            <p>Cases only sync into Chamber OS when a citizen completes intake on <code class="mono">/</code> and explicitly grants brief-sharing consent for <code class="mono">${esc(STATE.user?.chamberId)}</code>.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Reset Filters</button>
+              <a href="/" class="btn btn-primary btn-sm">Open Citizen Intake Link (/)</a>
+            </div>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
 }
 
-async function loadChamberTasks() {
-  const status = document.getElementById("taskStatusFilter")?.value || "";
-  const params = new URLSearchParams();
-  if (status) params.set("status", status);
-  try {
-    const resp = await fetch(`/api/chamber-tasks?${params.toString()}`, { cache: "no-store" });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Failed to load tasks.");
-    chamberTasksList = Array.isArray(data.tasks) ? data.tasks : [];
-    renderRadarCounters();
-    renderChamberTasksList();
-  } catch (err) {
-    showChamberAlert(err?.message || "Failed to load team tasks.");
-  }
+function setDocketStatusFilter(st) {
+  STATE.docketStatusFilter = st;
+  renderCurrentModule();
 }
 
-function renderChamberTasksList() {
-  const host = document.getElementById("chamberTasksList");
-  if (!host) return;
-  if (!chamberTasksList.length) {
-    host.innerHTML = `<p style="font-size:12.5px;color:var(--text-muted);">No tasks in queue for this chamber.</p>`;
+// ============================================================================
+// 3. CAUSE LIST & HEARINGS MODULE
+// ============================================================================
+function renderHearingsModule(vp) {
+  const filtered = getFilteredCases();
+  const c = getSelectedCase();
+
+  if (!filtered.length || !c) {
+    vp.innerHTML = `
+      <div class="panel"><div class="panel-body">
+        <div class="empty-state">
+          <h4>Cause List is Empty</h4>
+          <p>No consented briefs match your current filter. Grant consent on a citizen brief or clear search filters to schedule courtrooms and hearing dates.</p>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Clear Filters</button>
+        </div>
+      </div></div>
+    `;
     return;
   }
-  host.innerHTML = chamberTasksList.map((t) => {
-    const badgeCls = t.status === "done" ? "emerald-badge" : t.status === "in_progress" ? "gold-badge" : "navy-code-badge";
-    return `
-      <div class="audit-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px;">
-        <div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
-            <code class="mono-code">${esc(t.taskId)}</code>
-            <span class="${badgeCls}">${esc(t.status.toUpperCase())}</span>
-            <span class="navy-code-badge">${esc(t.assigneeRole)}</span>
-            ${t.caseId ? `<span class="emerald-badge">${esc(t.caseId)}</span>` : ""}
-          </div>
-          <strong style="font-size:13.5px;color:var(--navy);">${esc(t.title)}</strong>
-          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Category: ${esc(t.category)} • Due: ${esc(t.dueDate || "No due date")} • Created by: ${esc(t.createdBy)}</div>
+
+  const hr = c.hearingRadar || {};
+  const orders = Array.isArray(hr.previousOrders) ? hr.previousOrders : [];
+
+  vp.innerHTML = `
+    <div class="split-grid">
+      <div class="panel" id="hearingFormAnchor">
+        <div class="panel-head">
+          <h3 class="panel-title">Schedule &amp; Record Proceedings</h3>
+          ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${t.status !== "in_progress" ? `<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" data-task-id="${esc(t.taskId)}" data-status="in_progress" onclick="updateTaskStatus(this)">Start</button>` : ""}
-          ${t.status !== "done" ? `<button type="button" class="btn btn-emerald" style="padding:4px 10px;font-size:11px;" data-task-id="${esc(t.taskId)}" data-status="done" onclick="updateTaskStatus(this)">Mark Done</button>` : ""}
-          ${t.status === "done" ? `<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" data-task-id="${esc(t.taskId)}" data-status="todo" onclick="updateTaskStatus(this)">Reopen</button>` : ""}
+        <div class="panel-body">
+          <form onsubmit="submitHearingForm(event, '${esc(c.caseId)}')" class="form-stack">
+            <div class="form-grid">
+              <div class="field">
+                <label for="modHrStatus">Hearing Status</label>
+                <select id="modHrStatus">
+                  <option value="pending_intake" ${hr.status === "pending_intake" ? "selected" : ""}>Pending Intake</option>
+                  <option value="upcoming" ${hr.status === "upcoming" ? "selected" : ""}>Upcoming</option>
+                  <option value="adjourned" ${hr.status === "adjourned" ? "selected" : ""}>Adjourned (+1 if count unchanged)</option>
+                  <option value="order_passed" ${hr.status === "order_passed" ? "selected" : ""}>Order Passed</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="modHrDate">Next Hearing Date</label>
+                <input id="modHrDate" type="date" value="${esc(getCaseDisplayDate(c) || "")}" />
+              </div>
+              <div class="field">
+                <label for="modHrCourt">Courtroom / Judge / Bench</label>
+                <input id="modHrCourt" type="text" value="${esc(hr.courtRoom || "")}" placeholder="e.g. Sessions Judge-II, Hyderabad" />
+              </div>
+              <div class="field">
+                <label for="modHrAdj">Adjournments</label>
+                <input id="modHrAdj" type="number" min="0" value="${Number(hr.adjournmentCount || 0)}" />
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="modHrReason">Next Date Purpose / Stage</label>
+                <input id="modHrReason" type="text" value="${esc(hr.nextDateReason || "")}" placeholder="e.g. Arguments on u/s 22-A / Written Statement" />
+              </div>
+              <div class="field">
+                <label for="modHrAction">Chamber Next Action</label>
+                <input id="modHrAction" type="text" value="${esc(hr.nextAction || "")}" placeholder="e.g. Prepare certified copies &amp; cite precedents" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="modHrOrder">Record Order / Diwan Notes (Appends to Order History)</label>
+              <textarea id="modHrOrder" rows="2" placeholder="Summarize court order or adjournment reason..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Hearing &amp; Order Update</button>
+          </form>
         </div>
-      </div>`;
-  }).join("");
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Previous Order History (${orders.length})</h3>
+          <span class="mono muted-xs">${esc(c.caseId)}</span>
+        </div>
+        <div class="panel-body">
+          ${orders.length ? `
+            <div class="list-stack">
+              ${orders.map((o) => `
+                <div class="item-card">
+                  <div class="item-card-row">
+                    <span class="mono tabular"><strong>${esc(o.date)}</strong></span>
+                    <span class="${statusBadge(o.outcome)}">${esc(o.outcome)}</span>
+                  </div>
+                  <div style="font-size:13px;">${esc(o.summary)}</div>
+                  <div class="muted-xs">Recorded by ${esc(o.recordedBy)}</div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="empty-state">
+              <h4>No Court Orders Recorded Yet</h4>
+              <p>Use the hearing form on the left to log the first courtroom proceeding or interim order.</p>
+            </div>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
-async function createChamberTask(e) {
-  e.preventDefault();
-  hideChamberAlert();
+// ============================================================================
+// 4. LIMITATION RADAR MODULE (Statutory Countdowns + Filing Verification)
+// ============================================================================
+function renderLimitationModule(vp) {
+  const tier = STATE.limitationTierFilter;
+  const rows = STATE.radar.filter((r) => {
+    if (tier === "CRITICAL" && r.urgencyStatus !== "CRITICAL") return false;
+    if (tier === "UPCOMING" && r.urgencyStatus !== "UPCOMING") return false;
+    if (tier === "NORMAL" && r.urgencyStatus !== "NORMAL") return false;
+    if (STATE.searchQuery && !`${r.caseId} ${r.issueSummary} ${r.jurisdiction?.district}`.toLowerCase().includes(STATE.searchQuery)) return false;
+    return true;
+  });
+
+  const c = getSelectedCase();
+  const isClerk = STATE.user?.role === "chamber_clerk";
+  const laws = Array.isArray(c?.analysis?.applicable_laws) ? c.analysis.applicable_laws : [];
+
+  vp.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pill-row">
+          <button type="button" class="filter-pill ${tier === "" ? "active" : ""}" onclick="setLimTier('')">All Tiers (${STATE.radar.length})</button>
+          <button type="button" class="filter-pill ${tier === "CRITICAL" ? "active" : ""}" onclick="setLimTier('CRITICAL')">Critical (&le;3d)</button>
+          <button type="button" class="filter-pill ${tier === "UPCOMING" ? "active" : ""}" onclick="setLimTier('UPCOMING')">Warning (&le;14d)</button>
+          <button type="button" class="filter-pill ${tier === "NORMAL" ? "active" : ""}" onclick="setLimTier('NORMAL')">Safe (&gt;14d)</button>
+        </div>
+        <span class="muted-xs">Verify against Limitation Act 1908 &amp; Court Calendar</span>
+      </div>
+      <div class="panel-body">
+        ${rows.length ? `
+          <div class="table-wrap">
+            <table class="legal-table">
+              <thead><tr><th>Urgency</th><th>Case ID</th><th>Deadline Type</th><th>Target Date</th><th>Interim Stay/Bail</th><th>Action</th></tr></thead>
+              <tbody>
+                ${rows.map((r) => `
+                  <tr>
+                    <td><span class="${urgencyBadge(r.urgencyStatus)} tabular">${esc(r.urgencyStatus)} • ${typeof r.daysRemaining === "number" ? (r.daysRemaining < 0 ? `${Math.abs(r.daysRemaining)}d overdue` : `${r.daysRemaining}d`) : "N/A"}</span></td>
+                    <td class="mono"><strong>${esc(r.caseId)}</strong></td>
+                    <td>${esc(r.deadlineType)}</td>
+                    <td class="mono tabular">${esc(r.nearestDeadlineDate || "—")}</td>
+                    <td class="mono tabular">${esc(r.interimOrderExpiry || "—")}</td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(r.caseId)}" onclick="selectCaseFromModule(this.dataset.caseId)">Verify Sections</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="empty-state">
+            <h4>No Matters in Selected Limitation Tier</h4>
+            <p>Switch tiers or clear filters to inspect all statutory limitation windows and interim expiry dates.</p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setLimTier('')">Show All Tiers</button>
+          </div>
+        `}
+      </div>
+    </div>
+
+    ${c ? `
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Filing Checklist &amp; Statutory Verification — ${esc(c.caseId)}</h3>
+          ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
+        </div>
+        <div class="panel-body">
+          <div class="form-grid" style="background:var(--surface-alt);padding:12px;border-radius:8px;border:1px solid var(--border);">
+            <div class="field"><label for="limInterimDate">Interim Stay / Pre-Arrest Bail Expiry</label><input id="limInterimDate" type="date" value="${esc(c.hearingRadar?.interimOrderExpiry || "")}" /></div>
+            <div class="field"><label for="limStatDate">Statutory Filing Deadline Override</label><input id="limStatDate" type="date" value="${esc(c.hearingRadar?.statutoryDeadlineDate || "")}" /></div>
+            <div class="field" style="display:flex;align-items:flex-end;">
+              <button type="button" class="btn btn-secondary btn-block" onclick="saveLimitationDates('${esc(c.caseId)}')">Update Expiry Dates</button>
+            </div>
+          </div>
+
+          <div class="list-stack">
+            ${laws.map((l, idx) => `
+              <div class="item-card">
+                <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;">
+                  <input type="checkbox" class="lim-chk" data-index="${idx}" data-section-id="${esc(l.sectionId || `SEC-${idx + 1}`)}" ${l.verifiedByLawyer ? "checked" : ""} ${isClerk ? "disabled" : ""} style="margin-top:3px;" />
+                  <span>
+                    <strong class="mono">${esc(l.code)}</strong> — ${esc(l.title)}<br/>
+                    <span class="muted-xs">${esc(l.explanation)}</span>
+                  </span>
+                </label>
+                <input type="text" class="lim-note input-sm" value="${esc(l.verificationNote || "")}" placeholder="Bare Act citation / verification note..." ${isClerk ? "disabled" : ""} />
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="field">
+            <label for="limOverrideNotes">Mandatory Lawyer Override Notes</label>
+            <textarea id="limOverrideNotes" rows="2" ${isClerk ? "disabled" : ""} placeholder="Confirm statutory applicability prior to filing...">${esc(c.lawyerVerification?.overrideNotes || "")}</textarea>
+          </div>
+          ${isClerk
+            ? `<div class="banner banner-warn">RBAC: Chamber Clerk cannot perform statutory sign-off.</div>`
+            : `<button type="button" id="limVerifyBtn" class="btn btn-primary" onclick="submitStatuteVerification('${esc(c.caseId)}')">Approve &amp; Verify for Filing</button>`
+          }
+        </div>
+      </div>
+    ` : ""}
+  `;
+}
+
+function setLimTier(t) {
+  STATE.limitationTierFilter = t;
+  renderCurrentModule();
+}
+
+// ============================================================================
+// 5. CONFLICT & CONSENT GATE MODULE
+// ============================================================================
+function renderConflictsModule(vp) {
+  const c = getSelectedCase();
+  if (!c) {
+    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Consented Cases for Screening</h4><p>Once a citizen grants consent on <code class="mono">/</code>, run party and CNIC-hash conflict checks here before accepting into active representation.</p><a href="/" class="btn btn-primary btn-sm">Open Citizen Surface</a></div></div></div>`;
+    return;
+  }
+
+  const isClerk = STATE.user?.role === "chamber_clerk";
+  const cg = c.conflictGate || null;
+  const logs = Array.isArray(c.auditLog) ? c.auditLog : [];
+
+  vp.innerHTML = `
+    <div class="split-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Conflict-of-Interest &amp; Consent Screening</h3>
+          ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
+        </div>
+        <div class="panel-body">
+          <div class="item-card">
+            <div class="item-card-row">
+              <strong>Opt-In Consent Status</strong>
+              <span class="badge badge-emerald">ACTIVE • ${esc(c.consentToken)}</span>
+            </div>
+            <div class="muted-xs">Granted at: ${esc(c.consentGrantedAt || c.createdAt)} • Chamber: ${esc(c.chamberId || STATE.user?.chamberId)}</div>
+          </div>
+
+          <div class="item-card">
+            <div class="item-card-row">
+              <strong>Conflict Gate Result</strong>
+              <span class="${cg?.status === "CLEAR" || cg?.status === "OVERRIDDEN" ? "badge badge-emerald" : cg?.status ? "badge badge-gold" : "badge badge-slate"}">${esc(cg?.status || "NOT CHECKED")}</span>
+            </div>
+            ${cg?.reason ? `<div style="font-size:12.5px;">${esc(cg.reason)}</div>` : ""}
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label for="cgPartyName">Client / Party Name</label><input id="cgPartyName" type="text" placeholder="Prospective client" ${isClerk ? "disabled" : ""} /></div>
+            <div class="field"><label for="cgPartyCnic">Client CNIC (HMAC-hashed)</label><input id="cgPartyCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} /></div>
+            <div class="field"><label for="cgOppName">Opposing Party Name</label><input id="cgOppName" type="text" placeholder="Opposing party" ${isClerk ? "disabled" : ""} /></div>
+            <div class="field"><label for="cgOppCnic">Opposing CNIC (HMAC-hashed)</label><input id="cgOppCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} /></div>
+          </div>
+          <div class="field">
+            <label for="cgOverrideJust">Override Justification (Required if POTENTIAL_CONFLICT / OVERRIDE_REQUIRED)</label>
+            <textarea id="cgOverrideJust" rows="2" ${isClerk ? "disabled" : ""}>${esc(cg?.overrideJustification || "")}</textarea>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="cgRunCheckBtn" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'check')">Run Conflict Check</button>
+            <button type="button" class="btn btn-emerald" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'accept')">Accept Brief into Docket</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3 class="panel-title">Immutable Consent &amp; Conflict Audit Log (${logs.length})</h3></div>
+        <div class="panel-body">
+          <div class="list-stack" style="max-height:460px;overflow-y:auto;">
+            ${logs.slice().reverse().map((l) => `
+              <div class="item-card">
+                <div class="item-card-row">
+                  <strong>${esc(l.action)}</strong>
+                  <span class="mono muted-xs">${esc(l.timestamp)}</span>
+                </div>
+                <div style="font-size:12.5px;">${esc(l.details)}</div>
+                <div class="muted-xs">Actor: ${esc(l.actorRole)}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 6. EVIDENCE VAULT MODULE
+// ============================================================================
+function renderEvidenceModule(vp) {
+  const c = getSelectedCase();
+  if (!c) {
+    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Active Case for Evidence Vault</h4><p>Select or receive a consented brief before sealing PDF/image evidence hashes.</p></div></div></div>`;
+    return;
+  }
+
+  const isClerk = STATE.user?.role === "chamber_clerk";
+  const evList = STATE.caseEvidenceMap[c.caseId];
+  if (evList === undefined) {
+    fetchCaseEvidence(c.caseId);
+  }
+  const items = Array.isArray(evList) ? evList : [];
+
+  vp.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <h3 class="panel-title">Tamper-Proof Evidence Vault — ${esc(c.caseId)}</h3>
+        ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
+      </div>
+      <div class="panel-body">
+        ${!isClerk ? `
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;">
+            <input id="evUploadInput" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onchange="uploadChamberEvidence('${esc(c.caseId)}')" />
+            <span class="muted-xs">Allowed: PDF, JPG, PNG, WEBP &le; 4 MB. Server computes SHA-256; zero raw DB blobs stored.</span>
+          </div>
+        ` : `<div class="banner banner-warn">RBAC: Chamber Clerk has read-only access to the Evidence Vault.</div>`}
+
+        ${items.length ? `
+          <div class="table-wrap">
+            <table class="legal-table">
+              <thead><tr><th>ID / Ver</th><th>File &amp; Type</th><th>SHA-256 Digest</th><th>Custody / Role</th><th>Integrity Check</th></tr></thead>
+              <tbody>
+                ${items.map((e) => `
+                  <tr>
+                    <td class="mono tabular"><strong>${esc(e.evidenceId)}</strong><br/><span class="badge badge-navy">v${esc(e.version)}</span></td>
+                    <td><strong>${esc(e.fileName)}</strong><br/><span class="muted-xs tabular">${(Number(e.sizeBytes || 0) / 1024).toFixed(1)} KB • ${esc(e.documentType || "evidence")}</span></td>
+                    <td class="mono" style="font-size:11px;word-break:break-all;max-width:260px;">${esc(e.sha256)}</td>
+                    <td><span class="badge badge-emerald">${esc(e.uploaderRole)}</span><br/><span class="muted-xs">${esc(e.uploadedAt)}</span></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        <input id="ev-chk-${esc(e.evidenceId)}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style="max-width:170px;font-size:11px;" ${isClerk ? "disabled" : ""} />
+                        <button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(c.caseId)}" data-ev-id="${esc(e.evidenceId)}" ${isClerk ? "disabled" : ""} onclick="verifyChamberEvidence(this)">Verify</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : `
+          <div class="empty-state">
+            <h4>No Evidence Sealed Yet for ${esc(c.caseId)}</h4>
+            <p>Upload a PDF or scanned document (Fard, Registry, FIR, Cheque) to generate a versioned SHA-256 chain-of-custody seal.</p>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 7. BILLING & RETAINERS MODULE
+// ============================================================================
+function renderBillingModule(vp) {
+  const c = getSelectedCase();
+  const s = STATE.billingSummary;
+  const isClerk = STATE.user?.role === "chamber_clerk";
+  if (c && STATE.caseBillingMap[c.caseId] === undefined) {
+    fetchCaseBilling(c.caseId);
+  }
+  const ledger = c ? (STATE.caseBillingMap[c.caseId] || { totalAgreedFeePKR: 0, totalPaidPKR: 0, balanceDuePKR: 0, totalExpensesPKR: 0, installments: [], expenseReimbursements: [] }) : null;
+
+  vp.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Receivables</div><div class="kpi-val tabular">${esc(fmtPkr(s.totalReceivablesPKR))}</div><div class="kpi-meta">Across consented chamber cases</div></div>
+      <div class="kpi-card"><div class="kpi-label">Collected This Month</div><div class="kpi-val tabular">${esc(fmtPkr(s.collectedThisMonthPKR))}</div><div class="kpi-meta">Settled paid installments</div></div>
+      <div class="kpi-card"><div class="kpi-label">Overdue Installments</div><div class="kpi-val tabular">${s.overdueCount || 0}</div><div class="kpi-meta">Past due date &amp; pending</div></div>
+      <div class="kpi-card">
+        <div class="kpi-label">Accounting Exports</div>
+        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" ${isClerk ? "disabled" : ""} onclick="exportChamberBackup('csv')">CSV</button>
+          <button type="button" class="btn btn-secondary btn-sm" ${isClerk ? "disabled" : ""} onclick="exportChamberBackup('json')">JSON</button>
+        </div>
+      </div>
+    </div>
+
+    ${c && ledger ? `
+      <div class="split-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Case Fee Ledger — ${esc(c.caseId)}</h3>
+            ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
+          </div>
+          <div class="panel-body">
+            <div class="pill-row">
+              <span class="badge badge-navy tabular">Agreed: ${esc(fmtPkr(ledger.totalAgreedFeePKR))}</span>
+              <span class="badge badge-emerald tabular">Paid: ${esc(fmtPkr(ledger.totalPaidPKR))}</span>
+              <span class="badge badge-gold tabular">Due: ${esc(fmtPkr(ledger.balanceDuePKR))}</span>
+              <span class="badge badge-slate tabular">Expenses: ${esc(fmtPkr(ledger.totalExpensesPKR))}</span>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+              <div class="field" style="flex:1;"><label for="bilAgreedInput">Total Agreed Fee (PKR)</label><input id="bilAgreedInput" type="number" min="0" value="${Number(ledger.totalAgreedFeePKR || 0)}" ${isClerk ? "disabled" : ""} /></div>
+              <button type="button" class="btn btn-primary" ${isClerk ? "disabled" : ""} onclick="saveAgreedFee('${esc(c.caseId)}')">Set Agreed Fee</button>
+            </div>
+
+            <div class="item-card">
+              <strong>Log Fee Installment / Draft Receipt</strong>
+              <div class="form-grid">
+                <div class="field"><label for="bilAmt">Amount (PKR)</label><input id="bilAmt" type="number" min="1" placeholder="25000" /></div>
+                <div class="field"><label for="bilDate">Date</label><input id="bilDate" type="date" value="${todayIso()}" /></div>
+                <div class="field"><label for="bilMethod">Method</label><select id="bilMethod"><option value="bank_transfer">Bank Transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="easypaisa_jazzcash">Easypaisa / JazzCash</option></select></div>
+                <div class="field"><label for="bilDesc">Note</label><input id="bilDesc" type="text" placeholder="Retainer / Hearing" /></div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="submitInstallment('${esc(c.caseId)}', 'draft_receipt')">Draft Pending Receipt</button>
+                <button type="button" class="btn btn-emerald btn-sm" ${isClerk ? "disabled" : ""} onclick="submitInstallment('${esc(c.caseId)}', 'add_paid_installment')">Record Paid Installment</button>
+              </div>
+            </div>
+
+            <div class="item-card">
+              <strong>Log Disbursement / Court Expense</strong>
+              <div class="form-grid">
+                <div class="field"><label for="expCat">Category</label><select id="expCat"><option value="court_fees">Court Fees</option><option value="stamp_paper">Stamp Paper</option><option value="clerk_charges">Clerk Charges</option><option value="process_fee">Process Fee</option><option value="other">Other</option></select></div>
+                <div class="field"><label for="expAmt">Amount (PKR)</label><input id="expAmt" type="number" min="1" placeholder="1500" /></div>
+                <div class="field"><label for="expDesc">Description</label><input id="expDesc" type="text" placeholder="Challan / stamp" /></div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="submitExpense('${esc(c.caseId)}')">Log Expense</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3 class="panel-title">Invoices, Receipts &amp; Expenses</h3></div>
+          <div class="panel-body">
+            ${(ledger.installments || []).length || (ledger.expenseReimbursements || []).length ? `
+              <div class="list-stack">
+                ${(ledger.installments || []).map((inst) => `
+                  <div class="item-card">
+                    <div class="item-card-row">
+                      <span class="mono tabular"><strong>${esc(inst.receiptRef || inst.entryId)}</strong> • ${esc(fmtPkr(inst.amountPKR))}</span>
+                      <span class="${inst.status === "paid" ? "badge badge-emerald" : inst.status === "void" ? "badge badge-slate" : "badge badge-gold"}">${esc(inst.status.toUpperCase())}</span>
+                    </div>
+                    <div class="muted-xs">${esc(inst.date)} • ${esc(inst.method)} • ${esc(inst.description)}</div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <a class="btn btn-secondary btn-sm" href="/api/billing?caseId=${encodeURIComponent(c.caseId)}&receiptEntryId=${encodeURIComponent(inst.entryId)}&format=html" target="_blank" rel="noopener noreferrer">Printable Receipt</a>
+                      ${inst.status === "pending" && !isClerk ? `<button type="button" class="btn btn-emerald btn-sm" data-case-id="${esc(c.caseId)}" data-entry-id="${esc(inst.entryId)}" onclick="markPaid(this)">Mark Paid</button>` : ""}
+                      ${inst.status !== "void" && !isClerk ? `<button type="button" class="btn btn-danger btn-sm" data-case-id="${esc(c.caseId)}" data-entry-id="${esc(inst.entryId)}" onclick="voidEntry(this)">Void</button>` : ""}
+                    </div>
+                  </div>
+                `).join("")}
+                ${(ledger.expenseReimbursements || []).map((ex) => `
+                  <div class="item-card">
+                    <div class="item-card-row">
+                      <span class="mono tabular"><strong>${esc(ex.entryId)}</strong> • ${esc(fmtPkr(ex.amountPKR))} (${esc(ex.category)})</span>
+                      <span class="badge badge-slate">${esc(ex.status)}</span>
+                    </div>
+                    <div class="muted-xs">${esc(ex.date)} • ${esc(ex.description)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `
+              <div class="empty-state">
+                <h4>No Invoices or Expenses Logged</h4>
+                <p>Set an agreed counsel fee or log a retainer installment / court fee expense on the left.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    ` : `
+      <div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Consented Cases for Billing</h4><p>Billing ledgers are isolated per consented case inside your chamber.</p></div></div></div>
+    `}
+  `;
+}
+
+// ============================================================================
+// 8. TEAM TASKS MODULE
+// ============================================================================
+function renderTasksModule(vp) {
+  const tasks = STATE.tasks.filter((t) => {
+    if (STATE.taskStatusFilter && t.status !== STATE.taskStatusFilter) return false;
+    if (STATE.searchQuery && !`${t.taskId} ${t.title} ${t.caseId || ""} ${t.assigneeRole}`.toLowerCase().includes(STATE.searchQuery)) return false;
+    return true;
+  });
+
+  vp.innerHTML = `
+    <div class="split-grid">
+      <div class="panel">
+        <div class="panel-head"><h3 class="panel-title">Assign Chamber Task</h3></div>
+        <div class="panel-body">
+          <form onsubmit="submitNewTask(event)" class="form-stack">
+            <div class="field"><label for="tskTitle">Task Title</label><input id="tskTitle" type="text" required placeholder="e.g. Collect certified copy of order" /></div>
+            <div class="field">
+              <label for="tskCaseId">Linked Consented Case (Optional)</label>
+              <select id="tskCaseId"><option value="">General Chamber Task</option>${STATE.cases.map((c) => `<option value="${esc(c.caseId)}">${esc(c.caseId)} — ${esc((c.analysis?.issue_summary || "").slice(0, 40))}</option>`).join("")}</select>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label for="tskCategory">Category</label><select id="tskCategory"><option value="draft_reply">Draft Reply / Petition</option><option value="collect_certified_copy">Collect Certified Copy</option><option value="verify_statute">Verify Statute Section</option><option value="serve_notice">Serve Notice</option><option value="file_petition">File Petition</option><option value="other">Other</option></select></div>
+              <div class="field"><label for="tskRole">Assignee Role</label><select id="tskRole"><option value="chamber_clerk">Chamber Clerk</option><option value="associate_advocate">Associate Advocate</option><option value="senior_advocate">Senior Advocate</option></select></div>
+              <div class="field"><label for="tskDue">Due Date</label><input id="tskDue" type="date" value="${todayIso()}" /></div>
+            </div>
+            <button type="submit" class="btn btn-primary">Add to Team Queue</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Team Queue (${tasks.length})</h3>
+          <div class="pill-row">
+            <button type="button" class="filter-pill ${STATE.taskStatusFilter === "" ? "active" : ""}" onclick="setTaskFilter('')">All</button>
+            <button type="button" class="filter-pill ${STATE.taskStatusFilter === "todo" ? "active" : ""}" onclick="setTaskFilter('todo')">To Do</button>
+            <button type="button" class="filter-pill ${STATE.taskStatusFilter === "in_progress" ? "active" : ""}" onclick="setTaskFilter('in_progress')">In Progress</button>
+            <button type="button" class="filter-pill ${STATE.taskStatusFilter === "done" ? "active" : ""}" onclick="setTaskFilter('done')">Done</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          ${tasks.length ? `
+            <div class="list-stack">
+              ${tasks.map((t) => `
+                <div class="item-card">
+                  <div class="item-card-row">
+                    <span><strong class="mono">${esc(t.taskId)}</strong> • ${esc(t.title)}</span>
+                    <span class="${t.status === "done" ? "badge badge-emerald" : t.status === "in_progress" ? "badge badge-gold" : "badge badge-navy"}">${esc(t.status)}</span>
+                  </div>
+                  <div class="item-card-row muted-xs">
+                    <span>${esc(t.assigneeRole)} • ${esc(t.category)} • Due: ${esc(t.dueDate || "None")} ${t.caseId ? `• ${esc(t.caseId)}` : ""}</span>
+                    <div style="display:flex;gap:6px;">
+                      ${t.status !== "in_progress" ? `<button type="button" class="btn btn-secondary btn-sm" data-task-id="${esc(t.taskId)}" data-status="in_progress" onclick="toggleTaskStatus(this)">Start</button>` : ""}
+                      ${t.status !== "done" ? `<button type="button" class="btn btn-emerald btn-sm" data-task-id="${esc(t.taskId)}" data-status="done" onclick="toggleTaskStatus(this)">Done</button>` : `<button type="button" class="btn btn-secondary btn-sm" data-task-id="${esc(t.taskId)}" data-status="todo" onclick="toggleTaskStatus(this)">Reopen</button>`}
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : `
+            <div class="empty-state">
+              <h4>No Tasks in Queue</h4>
+              <p>Assign certified copy collection, notice service, or statutory verification tasks to clerks and associates.</p>
+            </div>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setTaskFilter(st) {
+  STATE.taskStatusFilter = st;
+  renderCurrentModule();
+}
+
+// ============================================================================
+// 9. DRAFTS & PRECEDENTS MODULE (With Local Save + Push to Case)
+// ============================================================================
+function getPrecedentStorageKey(key) {
+  return `hq_precedent_${STATE.user?.chamberId || "default"}_${key}`;
+}
+
+function buildFilledPrecedent(key) {
+  const saved = localStorage.getItem(getPrecedentStorageKey(key));
+  if (saved) return saved;
+  const tpl = PRECEDENTS[key]?.body || "";
+  const c = getSelectedCase();
+  const repl = {
+    "[CLIENT_NAME]": c?.conflictGate?.partyNameNorm || "[Client Name]",
+    "[OPPOSING_PARTY]": c?.conflictGate?.opposingNameNorm || "[Opposing Party]",
+    "[DISTRICT]": c?.jurisdiction?.district || "Hyderabad",
+    "[AREA]": c?.jurisdiction?.tehsilOrArea || "Latifabad",
+    "[JURISDICTION]": c ? `${c.jurisdiction?.tehsilOrArea || ""} ${c.jurisdiction?.district}, ${c.jurisdiction?.province}`.trim() : "Latifabad, Hyderabad, Sindh",
+    "[COURT_NAME]": c?.hearingRadar?.courtRoom || "District & Sessions Court",
+    "[CASE_ID]": c?.caseId || "[Case ID]",
+    "[INCIDENT_DATE]": c?.incidentDate || "[Incident Date]",
+    "[HEARING_DATE]": getCaseDisplayDate(c) || "[Hearing Date]",
+    "[NARRATIVE]": c?.narrative || "[Insert verified facts]",
+    "[ADVOCATE_NAME]": STATE.user?.name || "[Advocate Name]",
+    "[BAR_ID]": STATE.user?.barLicenseNo || "[Bar License]",
+    "[TODAY]": todayIso()
+  };
+  return Object.entries(repl).reduce((acc, [tok, val]) => acc.split(tok).join(val), tpl);
+}
+
+function renderDraftsModule(vp) {
+  const c = getSelectedCase();
+  const key = STATE.activePrecedentKey;
+  const content = buildFilledPrecedent(key);
+
+  vp.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <div class="pill-row">
+          ${Object.entries(PRECEDENTS).map(([k, p]) => `<button type="button" class="filter-pill ${k === key ? "active" : ""}" onclick="selectPrecedent('${k}')">${esc(p.title.split("(")[0].trim())}</button>`).join("")}
+        </div>
+        ${caseSelectorHtml(c?.caseId || "", "selectCaseFromModule")}
+      </div>
+      <div class="panel-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong>${esc(PRECEDENTS[key]?.title)}</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="savePrecedentLocal()">Save Locally</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetPrecedentLocal()">Reset Template</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyPrecedentText()">Copy</button>
+            ${c && STATE.user?.role !== "chamber_clerk" ? `<button type="button" class="btn btn-primary btn-sm" onclick="pushPrecedentToCase('${esc(c.caseId)}')">Save as Case Approved Draft</button>` : ""}
+          </div>
+        </div>
+        <div id="precedentEditor" class="precedent-paper" contenteditable="true" spellcheck="false">${esc(content)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function selectPrecedent(k) {
+  STATE.activePrecedentKey = k;
+  renderCurrentModule();
+}
+
+function savePrecedentLocal() {
+  const text = document.getElementById("precedentEditor")?.innerText || "";
+  localStorage.setItem(getPrecedentStorageKey(STATE.activePrecedentKey), text);
+  showBanner("Precedent saved locally for this chamber.", "success");
+}
+
+function resetPrecedentLocal() {
+  localStorage.removeItem(getPrecedentStorageKey(STATE.activePrecedentKey));
+  renderCurrentModule();
+}
+
+async function copyPrecedentText() {
+  const text = document.getElementById("precedentEditor")?.innerText || "";
+  await navigator.clipboard.writeText(text);
+  showBanner("Precedent copied to clipboard.", "success");
+}
+
+// ============================================================================
+// 10. ADVOCATE PROFILE & CHAMBER SETTINGS MODULE
+// ============================================================================
+function renderSettingsModule(vp) {
+  const isClerk = STATE.user?.role === "chamber_clerk";
+  const h = STATE.health || {};
+
+  vp.innerHTML = `
+    <div class="split-grid">
+      <div class="panel">
+        <div class="panel-head"><h3 class="panel-title">Advocate Bar Profile &amp; Availability</h3></div>
+        <div class="panel-body">
+          <form onsubmit="saveAdvocateProfile(event)" class="form-stack">
+            <div class="form-grid">
+              <div class="field"><label for="setAdvName">Advocate / Chamber Name</label><input id="setAdvName" type="text" required value="${esc(STATE.user?.name || "")}" ${isClerk ? "disabled" : ""} /></div>
+              <div class="field"><label for="setAdvBar">Bar Council License ID</label><input id="setAdvBar" type="text" required value="${esc(STATE.user?.barLicenseNo || "")}" ${isClerk ? "disabled" : ""} /></div>
+              <div class="field"><label for="setAdvProv">Province</label><input id="setAdvProv" type="text" required value="Sindh" ${isClerk ? "disabled" : ""} /></div>
+              <div class="field"><label for="setAdvDist">Districts (comma-separated)</label><input id="setAdvDist" type="text" required value="Hyderabad, Latifabad" ${isClerk ? "disabled" : ""} /></div>
+            </div>
+            <div class="field"><label for="setAdvAddr">Chamber Address</label><input id="setAdvAddr" type="text" required placeholder="District Courts Complex, Thandi Sarak, Hyderabad" ${isClerk ? "disabled" : ""} /></div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="setAdvAvail" type="checkbox" checked ${isClerk ? "disabled" : ""} /> Available in Zero-Fee Citizen Directory</label>
+            <button type="submit" class="btn btn-primary" ${isClerk ? "disabled" : ""}>Save Chamber Availability</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3 class="panel-title">Chamber Diagnostics, Backups &amp; Session</h3></div>
+        <div class="panel-body">
+          <div class="item-card">
+            <div class="item-card-row"><strong>Active Tenant</strong><span class="mono">${esc(STATE.user?.chamberId)}</span></div>
+            <div class="item-card-row"><strong>Storage Adapter</strong><span class="mono">${esc(h.storage?.driver || "unknown")} (${h.storage?.ok ? "OK" : "Check"})</span></div>
+            <div class="item-card-row"><strong>Rate Limiter</strong><span class="mono">${esc(h.rateLimiter?.mode || "in_memory")}</span></div>
+            <div class="item-card-row"><strong>Session Secret</strong><span class="mono">${h.chamberAuth?.sessionSecretConfigured ? "Configured" : "Dev Ephemeral"}</span></div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="exportChamberBackup('json')">Export JSON Backup</button>
+            <button type="button" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="exportChamberBackup('csv')">Export CSV Ledger</button>
+            <button type="button" class="btn btn-danger" onclick="chamberLogout()">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// Slide-Over Case Drawer
+// ============================================================================
+function openCaseDrawer(caseId) {
+  STATE.selectedCaseId = caseId;
+  STATE.drawerCaseId = caseId;
+  document.getElementById("caseDrawerBackdrop").classList.remove("hidden");
+  document.getElementById("caseDrawer").classList.remove("hidden");
+  renderDrawerBody(caseId);
+}
+
+function closeCaseDrawer() {
+  STATE.drawerCaseId = null;
+  document.getElementById("caseDrawerBackdrop").classList.add("hidden");
+  document.getElementById("caseDrawer").classList.add("hidden");
+}
+
+function setDrawerTab(t) {
+  STATE.drawerTab = t;
+  if (STATE.drawerCaseId) renderDrawerBody(STATE.drawerCaseId);
+}
+
+function renderDrawerBody(caseId) {
+  const c = STATE.cases.find((item) => item.caseId === caseId);
+  if (!c) return closeCaseDrawer();
+
+  document.getElementById("drawerCaseMeta").textContent = `${c.caseId} • ${c.jurisdiction?.district}, ${c.jurisdiction?.province} • ${c.practiceArea}`;
+  document.getElementById("drawerCaseTitle").textContent = c.analysis?.issue_summary || "Consented Matter";
+
+  const tab = STATE.drawerTab;
+  const hr = c.hearingRadar || {};
+  const logs = Array.isArray(c.auditLog) ? c.auditLog : [];
+  const laws = Array.isArray(c.analysis?.applicable_laws) ? c.analysis.applicable_laws : [];
+
+  let content = "";
+  if (tab === "brief") {
+    content = `
+      <div class="item-card"><strong>Citizen Narrative</strong><p style="margin:4px 0 0;font-size:13px;">${esc(c.narrative)}</p></div>
+      <div class="item-card">
+        <strong>AI Candidate Provisions (${laws.length})</strong>
+        ${laws.map((l) => `<div style="font-size:12.5px;border-top:1px solid var(--border);padding-top:6px;"><span class="mono"><strong>${esc(l.code)}</strong></span> — ${esc(l.title)}</div>`).join("")}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeCaseDrawer(); navigateModule('hearings')">Update Hearing</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCaseDrawer(); navigateModule('limitation')">Verify Statutes</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCaseDrawer(); navigateModule('billing')">Open Fee Ledger</button>
+      </div>
+    `;
+  } else if (tab === "hearings") {
+    content = `
+      <div class="item-card">
+        <div class="item-card-row"><strong>Hearing Status</strong><span class="${statusBadge(hr.status)}">${esc(hr.status)}</span></div>
+        <div class="muted-xs">Next Date: ${esc(getCaseDisplayDate(c) || "None")} • Court: ${esc(hr.courtRoom || "Unassigned")} • Adjournments: ${hr.adjournmentCount || 0}</div>
+        <div class="muted-xs">Interim Expiry: ${esc(hr.interimOrderExpiry || "None")} • Limitation Urgency: ${esc(hr.urgencyStatus || "NORMAL")}</div>
+      </div>
+      <div class="list-stack">
+        ${(hr.previousOrders || []).map((o) => `<div class="item-card"><strong class="mono">${esc(o.date)}</strong> — ${esc(o.summary)}</div>`).join("") || `<p class="muted-xs">No orders recorded yet.</p>`}
+      </div>
+    `;
+  } else {
+    content = `
+      <div class="list-stack">
+        ${logs.slice().reverse().map((l) => `
+          <div class="item-card">
+            <div class="item-card-row"><strong>${esc(l.action)}</strong><span class="mono muted-xs">${esc(l.timestamp)}</span></div>
+            <div style="font-size:12px;">${esc(l.details)}</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  document.getElementById("drawerBody").innerHTML = `
+    <div class="pill-row">
+      <button type="button" class="filter-pill ${tab === "brief" ? "active" : ""}" onclick="setDrawerTab('brief')">Brief &amp; Laws</button>
+      <button type="button" class="filter-pill ${tab === "hearings" ? "active" : ""}" onclick="setDrawerTab('hearings')">Hearings &amp; Expiry</button>
+      <button type="button" class="filter-pill ${tab === "audit" ? "active" : ""}" onclick="setDrawerTab('audit')">Audit Log (${logs.length})</button>
+    </div>
+    ${content}
+  `;
+}
+
+// ============================================================================
+// API Mutations & Data Fetchers
+// ============================================================================
+function selectCaseFromModule(caseId) {
+  STATE.selectedCaseId = caseId;
+  renderCurrentModule();
+}
+
+async function fetchCaseEvidence(caseId) {
   try {
-    const resp = await fetch("/api/chamber-tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: document.getElementById("tskTitle").value,
-        caseId: document.getElementById("tskCaseId").value || null,
-        category: document.getElementById("tskCategory").value,
-        assigneeRole: document.getElementById("tskAssigneeRole").value,
-        dueDate: document.getElementById("tskDueDate").value || null
-      })
-    });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Task creation failed.");
-    document.getElementById("tskTitle").value = "";
-    showChamberAlert(`Task ${data.task.taskId} created.`, true);
-    await loadChamberDocket();
+    const data = await apiJson(`/api/evidence?caseId=${encodeURIComponent(caseId)}`);
+    STATE.caseEvidenceMap[caseId] = data.evidence || [];
+    if (STATE.module === "evidence") renderCurrentModule();
   } catch (err) {
-    showChamberAlert(err?.message || "Task creation failed.");
+    STATE.caseEvidenceMap[caseId] = [];
+    if (!err.isAuth) showBanner(err.message);
   }
 }
 
-async function updateTaskStatus(btnEl) {
-  hideChamberAlert();
-  const taskId = btnEl?.dataset?.taskId;
-  const status = btnEl?.dataset?.status;
-  if (!taskId || !status) return;
+async function fetchCaseBilling(caseId) {
   try {
-    const resp = await fetch("/api/chamber-tasks", {
+    const data = await apiJson(`/api/billing?caseId=${encodeURIComponent(caseId)}`);
+    STATE.caseBillingMap[caseId] = data.ledger || null;
+    if (data.summary) STATE.billingSummary = data.summary;
+    if (STATE.module === "billing") renderCurrentModule();
+  } catch (err) {
+    STATE.caseBillingMap[caseId] = null;
+    if (!err.isAuth) showBanner(err.message);
+  }
+}
+
+async function submitHearingForm(e, caseId) {
+  e.preventDefault();
+  try {
+    await apiJson("/api/cases", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ taskId, status })
+      body: JSON.stringify({
+        caseId,
+        action: "update_hearing",
+        status: document.getElementById("modHrStatus").value,
+        hearingDate: document.getElementById("modHrDate").value || null,
+        courtRoom: document.getElementById("modHrCourt").value,
+        adjournmentCount: document.getElementById("modHrAdj").value,
+        nextDateReason: document.getElementById("modHrReason").value,
+        nextAction: document.getElementById("modHrAction").value,
+        orderSummary: document.getElementById("modHrOrder").value
+      })
     });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Task update failed.");
-    await loadChamberTasks();
+    showBanner("Hearing & Cause List updated.", "success");
+    await syncAndCheckHealth();
   } catch (err) {
-    showChamberAlert(err?.message || "Task update failed.");
+    if (!err.isAuth) showBanner(err.message);
   }
 }
 
-function openRadarCase(caseId, subTab) {
-  activeCaseSubTab = subTab || "overview";
-  switchChamberView("docket");
-  selectCase(caseId);
-}
-
-function selectCaseFromEl(el) {
-  const caseId = el?.dataset?.caseId;
-  if (caseId) selectCase(caseId);
-}
-
-// ============================================================================
-// Conflict Gate, Evidence Vault, Billing & Case Inspector
-// ============================================================================
-function renderConflictGatePanel(c, isClerk) {
-  const cg = c.conflictGate || null;
-  const badgeClass = cg?.status === "CLEAR" || cg?.status === "OVERRIDDEN" ? "emerald-badge" : cg?.status ? "gold-badge" : "navy-code-badge";
-  return `
-    <div style="border-left:4px solid var(--gold);background:#fffbeb;padding:12px;border-radius:10px;border:1px solid #fde68a;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <h4 style="margin:0;color:var(--navy);">Conflict-of-Interest Gate</h4>
-        <span class="${badgeClass}">${cg ? `${esc(cg.status)}${cg.matchedCaseId ? ` • ${esc(cg.matchedCaseId)}` : ""}` : "NOT CHECKED"}</span>
-      </div>
-      ${cg?.reason ? `<p style="margin:0 0 8px;font-size:12px;color:#92400e;">${esc(cg.reason)}</p>` : ""}
-      <div class="applicant-form" style="margin-bottom:8px;background:#fff;">
-        <div class="form-field"><label for="cgPartyName">Client Name</label><input id="cgPartyName" type="text" ${isClerk ? "disabled" : ""} /></div>
-        <div class="form-field"><label for="cgPartyCnic">Client CNIC (hashed)</label><input id="cgPartyCnic" type="text" placeholder="13 digits" ${isClerk ? "disabled" : ""} /></div>
-        <div class="form-field"><label for="cgOppName">Opposing Name</label><input id="cgOppName" type="text" ${isClerk ? "disabled" : ""} /></div>
-        <div class="form-field"><label for="cgOppCnic">Opposing CNIC (hashed)</label><input id="cgOppCnic" type="text" placeholder="13 digits" ${isClerk ? "disabled" : ""} /></div>
-      </div>
-      <textarea id="cgOverrideJust" rows="2" class="textarea-input" placeholder="Override justification (min 15 chars if flagged)..." ${isClerk ? "disabled" : ""} style="margin-bottom:8px;background:#fff;">${esc(cg?.overrideJustification || "")}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-secondary" data-case-id="${esc(c.caseId)}" ${isClerk ? "disabled" : ""} onclick="runConflictGate(this.dataset.caseId, 'check')">Run Conflict Check</button>
-        <button type="button" class="btn btn-emerald" data-case-id="${esc(c.caseId)}" ${isClerk ? "disabled" : ""} onclick="runConflictGate(this.dataset.caseId, 'accept')">Accept Brief</button>
-      </div>
-    </div>`;
-}
-
-async function runConflictGate(caseId, action) {
-  hideChamberAlert();
+async function saveLimitationDates(caseId) {
+  const c = STATE.cases.find((x) => x.caseId === caseId);
   try {
-    const resp = await fetch("/api/conflicts", {
+    await apiJson("/api/cases", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId,
+        action: "update_hearing",
+        status: c?.hearingRadar?.status || "upcoming",
+        interimOrderExpiry: document.getElementById("limInterimDate").value || null,
+        statutoryDeadlineDate: document.getElementById("limStatDate").value || null
+      })
+    });
+    showBanner("Limitation & interim expiry dates updated.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
+}
+
+async function submitStatuteVerification(caseId) {
+  const chks = Array.from(document.querySelectorAll(".lim-chk"));
+  const notes = Array.from(document.querySelectorAll(".lim-note"));
+  const verifications = chks.map((el, idx) => ({
+    index: idx,
+    sectionId: el.dataset.sectionId,
+    verifiedByLawyer: el.checked,
+    verificationNote: notes[idx]?.value || ""
+  }));
+  try {
+    await apiJson("/api/cases", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId,
+        action: "verify_sections",
+        verifications,
+        overrideNotes: document.getElementById("limOverrideNotes").value.trim()
+      })
+    });
+    showBanner("Statutory sections verified & lawyer override logged.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
+}
+
+async function pushPrecedentToCase(caseId) {
+  const draft = document.getElementById("precedentEditor")?.innerText || "";
+  try {
+    await apiJson("/api/cases", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId,
+        action: "verify_sections",
+        verifications: [],
+        overrideNotes: `Approved precedent (${STATE.activePrecedentKey}) pushed from Drafts.`,
+        approvedDraft: draft
+      })
+    });
+    showBanner(`Precedent saved to ${caseId} approved draft.`, "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
+}
+
+async function runConflictCheck(caseId, action) {
+  try {
+    const data = await apiJson("/api/conflicts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        caseId, action,
+        caseId,
+        action,
         partyName: document.getElementById("cgPartyName").value,
         partyCnic: document.getElementById("cgPartyCnic").value,
         opposingPartyName: document.getElementById("cgOppName").value,
@@ -466,332 +1500,215 @@ async function runConflictGate(caseId, action) {
         overrideJustification: document.getElementById("cgOverrideJust").value
       })
     });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) {
-      if (data?.conflict?.status) return showChamberAlert(`${data.conflict.status}: ${data.conflict.reason}`);
-      throw new Error(data?.error || "Conflict gate check failed.");
-    }
-    showChamberAlert(`Conflict Gate: ${data.conflict.status} — ${data.conflict.reason}`, data.conflict.status === "CLEAR" || data.conflict.status === "OVERRIDDEN");
-    await loadChamberDocket();
+    showBanner(`Conflict Gate: ${data.conflict.status} — ${data.conflict.reason}`, data.conflict.status === "CLEAR" || data.conflict.status === "OVERRIDDEN" ? "success" : "warn");
+    await syncAndCheckHealth();
   } catch (err) {
-    showChamberAlert(err?.message || "Conflict gate failed.");
+    if (!err.isAuth) showBanner(err.message, "warn");
   }
 }
 
-async function loadCaseEvidence(caseId) {
-  activeEvidenceList = [];
-  try {
-    const resp = await fetch(`/api/evidence?caseId=${encodeURIComponent(caseId)}`, { cache: "no-store" });
-    if (resp.status === 401) return showLogin();
-    if (resp.ok) activeEvidenceList = (await resp.json()).evidence || [];
-  } catch { activeEvidenceList = []; }
-  renderChamberEvidencePanel(caseId);
-}
-
-function renderChamberEvidencePanel(caseId) {
-  const host = document.getElementById("chamberEvidenceHost");
-  if (!host) return;
-  const isClerk = chamberUser?.role === "chamber_clerk";
-  host.innerHTML = `
-    <div style="border-left:4px solid var(--emerald);padding-left:12px;">
-      <h4 style="margin:0 0 8px;color:var(--navy);">Tamper-Proof Evidence Vault (${activeEvidenceList.length} sealed)</h4>
-      ${!isClerk ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input id="chamberVaultFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style="font-size:12px;" /><button type="button" class="btn btn-navy" data-case-id="${esc(caseId)}" onclick="chamberUploadEvidence(this.dataset.caseId)">Seal Advocate Evidence</button></div>` : ""}
-      <div style="display:grid;gap:8px;">
-        ${activeEvidenceList.map((e) => `
-          <div class="audit-row">
-            <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;"><strong>${esc(e.fileName)} (v${esc(e.version)})</strong><span class="emerald-badge">${esc(e.evidenceId)} • ${esc(e.uploaderRole)}</span></div>
-            <div style="margin-top:4px;">SHA-256: <code class="mono-code">${esc(e.sha256)}</code></div>
-            <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <input id="ch-verify-file-${esc(e.evidenceId)}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style="font-size:11px;" ${isClerk ? "disabled" : ""} />
-              <button type="button" class="btn btn-secondary" data-case-id="${esc(caseId)}" data-evidence-id="${esc(e.evidenceId)}" style="padding:4px 10px;font-size:11px;" ${isClerk ? "disabled" : ""} onclick="chamberVerifyEvidence(this)">Verify Integrity</button>
-              <span id="ch-verify-res-${esc(e.evidenceId)}" style="font-size:11.5px;"></span>
-            </div>
-          </div>`).join("") || `<p style="margin:0;font-size:12px;color:var(--text-muted);">No vault evidence sealed yet.</p>`}
-      </div>
-    </div>`;
-}
-
-async function chamberUploadEvidence(caseId) {
-  const file = document.getElementById("chamberVaultFile")?.files?.[0];
-  if (!file || !ALLOWED_VAULT_EXT_RE.test(file.name) || file.size > MAX_VAULT_BYTES) return showChamberAlert("Select PDF/JPG/PNG/WEBP <= 4 MB.");
+async function uploadChamberEvidence(caseId) {
+  const file = document.getElementById("evUploadInput")?.files?.[0];
+  if (!file) return;
+  if (!ALLOWED_VAULT_EXT_RE.test(file.name) || file.size === 0 || file.size > MAX_VAULT_BYTES) {
+    return showBanner("Rejected: only PDF, JPG, PNG, or WEBP files <= 4 MB are allowed.");
+  }
   try {
     const contentBase64 = await fileToBase64(file);
-    const resp = await fetch("/api/evidence", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const data = await apiJson("/api/evidence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ caseId, fileName: file.name, mimeType: file.type, contentBase64, documentType: "chamber_filing_evidence" })
     });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Upload failed.");
-    showChamberAlert(`Evidence sealed (v${data.evidence.version}).`, true);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Upload failed."); }
+    showBanner(`Sealed ${data.evidence.fileName} (v${data.evidence.version}) • SHA-256: ${data.evidence.sha256}`, "success");
+    delete STATE.caseEvidenceMap[caseId];
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
-async function chamberVerifyEvidence(btnEl) {
-  const caseId = btnEl?.dataset?.caseId;
-  const evidenceId = btnEl?.dataset?.evidenceId;
-  const file = document.getElementById(`ch-verify-file-${evidenceId}`)?.files?.[0];
-  const outEl = document.getElementById(`ch-verify-res-${evidenceId}`);
-  if (!file || !ALLOWED_VAULT_EXT_RE.test(file.name) || file.size > MAX_VAULT_BYTES) return (outEl.textContent = "Invalid file.");
+async function verifyChamberEvidence(btnEl) {
+  const caseId = btnEl.dataset.caseId;
+  const evidenceId = btnEl.dataset.evId;
+  const file = document.getElementById(`ev-chk-${evidenceId}`)?.files?.[0];
+  if (!file) return showBanner("Select the file to verify against stored SHA-256 hash.", "warn");
   try {
     const contentBase64 = await fileToBase64(file);
-    const resp = await fetch("/api/evidence/verify", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const data = await apiJson("/api/evidence/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ caseId, evidenceId, fileName: file.name, mimeType: file.type, contentBase64 })
     });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Verification failed.");
-    outEl.innerHTML = data.verified ? `<span class="emerald-badge">MATCH</span>` : `<span class="gold-badge" style="background:#fef2f2;color:#991b1b;">TAMPERED</span>`;
-    await loadChamberDocket();
-  } catch (err) { outEl.textContent = err?.message || "Verification failed."; }
-}
-
-async function loadCaseBilling(caseId) {
-  activeCaseLedger = null;
-  try {
-    const resp = await fetch(`/api/billing?caseId=${encodeURIComponent(caseId)}`, { cache: "no-store" });
-    if (resp.status === 401) return showLogin();
-    if (resp.ok) {
-      const data = await resp.json();
-      activeCaseLedger = data.ledger || null;
-      if (data.summary) chamberBillingSummary = data.summary;
-      renderRadarCounters();
-    }
-  } catch { activeCaseLedger = null; }
-  renderCaseBillingPane(caseId);
-}
-
-function renderCaseBillingPane(caseId) {
-  const host = document.getElementById("subtab-pane-billing");
-  if (!host) return;
-  const isClerk = chamberUser?.role === "chamber_clerk";
-  const l = activeCaseLedger || { totalAgreedFeePKR: 0, totalPaidPKR: 0, balanceDuePKR: 0, totalExpensesPKR: 0, installments: [], expenseReimbursements: [] };
-  host.innerHTML = `
-    <div style="display:grid;gap:14px;">
-      <div class="radar-counters">
-        <span class="navy-code-badge">Agreed: ${esc(formatPkr(l.totalAgreedFeePKR))}</span>
-        <span class="emerald-badge">Paid: ${esc(formatPkr(l.totalPaidPKR))}</span>
-        <span class="gold-badge">Due: ${esc(formatPkr(l.balanceDuePKR))}</span>
-        <span class="navy-code-badge">Expenses: ${esc(formatPkr(l.totalExpensesPKR))}</span>
-      </div>
-      <div style="background:var(--bg-page);padding:12px;border-radius:10px;border:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div class="form-field" style="flex:1;min-width:180px;"><label for="bilAgreedFee">Agreed Fee (PKR)</label><input id="bilAgreedFee" type="number" min="0" value="${Number(l.totalAgreedFeePKR || 0)}" ${isClerk ? "disabled" : ""} /></div>
-        <button type="button" class="btn btn-navy" data-case-id="${esc(caseId)}" ${isClerk ? "disabled" : ""} onclick="saveAgreedFee(this.dataset.caseId)">Update Agreed Fee</button>
-      </div>
-      <div style="background:var(--bg-page);padding:12px;border-radius:10px;border:1px solid var(--border);">
-        <div class="applicant-form" style="margin-bottom:8px;background:#fff;">
-          <div class="form-field"><label for="bilInstAmt">Installment (PKR)</label><input id="bilInstAmt" type="number" min="1" /></div>
-          <div class="form-field"><label for="bilInstDate">Date</label><input id="bilInstDate" type="date" value="${new Date().toISOString().slice(0, 10)}" /></div>
-          <div class="form-field"><label for="bilInstMethod">Method</label><select id="bilInstMethod" class="select-input"><option value="bank_transfer">Bank Transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="easypaisa_jazzcash">Easypaisa / JazzCash</option></select></div>
-          <div class="form-field"><label for="bilInstRef">Receipt Ref</label><input id="bilInstRef" type="text" /></div>
-          <div class="form-field"><label for="bilInstDesc">Description</label><input id="bilInstDesc" type="text" /></div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary" data-case-id="${esc(caseId)}" onclick="submitInstallment(this.dataset.caseId, 'draft_receipt')">Draft Pending Receipt</button>
-          <button type="button" class="btn btn-emerald" data-case-id="${esc(caseId)}" ${isClerk ? "disabled" : ""} onclick="submitInstallment(this.dataset.caseId, 'add_paid_installment')">Record Paid Installment</button>
-        </div>
-      </div>
-      <div style="background:var(--bg-page);padding:12px;border-radius:10px;border:1px solid var(--border);">
-        <div class="applicant-form" style="margin-bottom:8px;background:#fff;">
-          <div class="form-field"><label for="bilExpCat">Expense Category</label><select id="bilExpCat" class="select-input"><option value="court_fees">Court Fees</option><option value="stamp_paper">Stamp Paper</option><option value="clerk_charges">Clerk Charges</option><option value="process_fee">Process Fee</option><option value="other">Other</option></select></div>
-          <div class="form-field"><label for="bilExpAmt">Amount (PKR)</label><input id="bilExpAmt" type="number" min="1" /></div>
-          <div class="form-field"><label for="bilExpDate">Date</label><input id="bilExpDate" type="date" value="${new Date().toISOString().slice(0, 10)}" /></div>
-          <div class="form-field"><label for="bilExpDesc">Description</label><input id="bilExpDesc" type="text" /></div>
-        </div>
-        <button type="button" class="btn btn-navy" data-case-id="${esc(caseId)}" onclick="submitExpense(this.dataset.caseId)">Log Expense</button>
-      </div>
-      <div style="display:grid;gap:6px;">
-        ${(l.installments || []).map((inst) => `
-          <div class="audit-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div><code class="mono-code">${esc(inst.receiptRef || inst.entryId)}</code> • <strong>${esc(formatPkr(inst.amountPKR))}</strong> • <span class="${inst.status === "paid" ? "emerald-badge" : "gold-badge"}">${esc(inst.status.toUpperCase())}</span></div>
-            <div style="display:flex;gap:6px;">
-              <a class="btn btn-secondary" style="padding:4px 9px;font-size:11px;" href="/api/billing?caseId=${encodeURIComponent(caseId)}&receiptEntryId=${encodeURIComponent(inst.entryId)}&format=html" target="_blank" rel="noopener noreferrer">Receipt</a>
-              ${inst.status === "pending" && !isClerk ? `<button type="button" class="btn btn-emerald" style="padding:4px 9px;font-size:11px;" data-case-id="${esc(caseId)}" data-entry-id="${esc(inst.entryId)}" onclick="markInstallmentPaid(this)">Mark Paid</button>` : ""}
-              ${inst.status !== "void" && !isClerk ? `<button type="button" class="btn btn-danger-solid" style="padding:4px 9px;font-size:11px;" data-case-id="${esc(caseId)}" data-entry-id="${esc(inst.entryId)}" onclick="voidBillingEntry(this)">Void</button>` : ""}
-            </div>
-          </div>`).join("")}
-      </div>
-    </div>`;
+    showBanner(
+      data.verified ? `MATCH: ${data.fileName} is untampered (${data.recomputedSha256}).` : `TAMPER ALERT: Hash mismatch for ${data.fileName}!`,
+      data.verified ? "success" : "error"
+    );
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
 async function saveAgreedFee(caseId) {
   try {
-    const resp = await fetch("/api/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId, action: "set_agreed_fee", totalAgreedFeePKR: Number(document.getElementById("bilAgreedFee").value || 0) }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Failed."); }
+    await apiJson("/api/billing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ caseId, action: "set_agreed_fee", totalAgreedFeePKR: Number(document.getElementById("bilAgreedInput").value || 0) })
+    });
+    delete STATE.caseBillingMap[caseId];
+    showBanner("Agreed counsel fee updated.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
 async function submitInstallment(caseId, action) {
   try {
-    const d = document.getElementById("bilInstDate").value;
-    const resp = await fetch("/api/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId, action, amountPKR: Number(document.getElementById("bilInstAmt").value || 0), date: d, dueDate: d, method: document.getElementById("bilInstMethod").value, receiptRef: document.getElementById("bilInstRef").value, description: document.getElementById("bilInstDesc").value }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Failed."); }
+    const dateVal = document.getElementById("bilDate").value;
+    await apiJson("/api/billing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId, action,
+        amountPKR: Number(document.getElementById("bilAmt").value || 0),
+        date: dateVal, dueDate: dateVal,
+        method: document.getElementById("bilMethod").value,
+        description: document.getElementById("bilDesc").value
+      })
+    });
+    delete STATE.caseBillingMap[caseId];
+    showBanner(action === "draft_receipt" ? "Pending receipt drafted." : "Paid installment recorded.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
 async function submitExpense(caseId) {
   try {
-    const resp = await fetch("/api/billing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId, action: "add_expense", category: document.getElementById("bilExpCat").value, amountPKR: Number(document.getElementById("bilExpAmt").value || 0), date: document.getElementById("bilExpDate").value, description: document.getElementById("bilExpDesc").value }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Failed."); }
+    await apiJson("/api/billing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        caseId, action: "add_expense",
+        category: document.getElementById("expCat").value,
+        amountPKR: Number(document.getElementById("expAmt").value || 0),
+        date: todayIso(),
+        description: document.getElementById("expDesc").value
+      })
+    });
+    delete STATE.caseBillingMap[caseId];
+    showBanner("Expense logged.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
-async function markInstallmentPaid(btnEl) {
+async function markPaid(btnEl) {
   try {
-    const resp = await fetch("/api/billing", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: btnEl.dataset.caseId, entryId: btnEl.dataset.entryId, action: "mark_paid" }) });
-    if (resp.status === 401) return showLogin();
-    if (!resp.ok) throw new Error((await resp.json())?.error);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Failed."); }
+    await apiJson("/api/billing", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ caseId: btnEl.dataset.caseId, entryId: btnEl.dataset.entryId, action: "mark_paid" })
+    });
+    delete STATE.caseBillingMap[btnEl.dataset.caseId];
+    showBanner("Installment marked PAID.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
-async function voidBillingEntry(btnEl) {
-  const voidReason = window.prompt("Enter void reason (min 5 chars):");
+async function voidEntry(btnEl) {
+  const voidReason = window.prompt("Enter void reason (minimum 5 characters):");
   if (!voidReason) return;
   try {
-    const resp = await fetch("/api/billing", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId: btnEl.dataset.caseId, entryId: btnEl.dataset.entryId, action: "void_entry", voidReason }) });
-    if (resp.status === 401) return showLogin();
-    if (!resp.ok) throw new Error((await resp.json())?.error);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Failed."); }
+    await apiJson("/api/billing", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ caseId: btnEl.dataset.caseId, entryId: btnEl.dataset.entryId, action: "void_entry", voidReason })
+    });
+    delete STATE.caseBillingMap[btnEl.dataset.caseId];
+    showBanner("Billing entry voided.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
-async function selectCase(caseId) {
-  selectedCaseId = caseId;
-  renderDocketList();
-  const c = docketCases.find((item) => item.caseId === caseId);
-  if (!c) return;
-
-  const isClerk = chamberUser?.role === "chamber_clerk";
-  const hr = c.hearingRadar || {};
-  const laws = Array.isArray(c.analysis?.applicable_laws) ? c.analysis.applicable_laws : [];
-  const orders = Array.isArray(hr.previousOrders) ? hr.previousOrders : [];
-  const logs = Array.isArray(c.auditLog) ? c.auditLog : [];
-
-  document.getElementById("caseInspector").innerHTML = `
-    <div style="display:grid;gap:16px;">
-      <div style="border-bottom:1px solid var(--border);padding-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span class="navy-code-badge">${esc(c.caseId)}</span>
-          <div style="display:flex;gap:6px;"><span class="${urgencyBadgeClass(hr.urgencyStatus)}">${esc(hr.urgencyStatus || "NORMAL")}</span><span class="emerald-badge">${esc(c.consentToken)}</span></div>
-        </div>
-        <h3 style="margin:8px 0 4px;color:var(--navy);">${esc(c.analysis?.issue_summary || "Consented Matter")}</h3>
-        <p style="margin:0;font-size:12.5px;color:var(--text-muted);">${esc(c.jurisdiction?.district)}, ${esc(c.jurisdiction?.province)} | Incident: ${esc(c.incidentDate)} | Adjournments: ${hr.adjournmentCount || 0}</p>
-      </div>
-
-      <div class="filter-pills">
-        <button type="button" id="subtab-btn-overview" class="filter-pill ${activeCaseSubTab === "overview" ? "active" : ""}" onclick="switchCaseSubTab('overview')">Overview &amp; Verification</button>
-        <button type="button" id="subtab-btn-hearing" class="filter-pill ${activeCaseSubTab === "hearing" ? "active" : ""}" onclick="switchCaseSubTab('hearing')">Hearing &amp; Limitation</button>
-        <button type="button" id="subtab-btn-billing" class="filter-pill ${activeCaseSubTab === "billing" ? "active" : ""}" onclick="switchCaseSubTab('billing')">Billing &amp; Ledger</button>
-      </div>
-
-      <div id="subtab-pane-overview" class="${activeCaseSubTab === "overview" ? "" : "hidden"}" style="display:grid;gap:16px;">
-        <p style="margin:0;font-size:13px;background:var(--bg-page);padding:10px;border-radius:8px;border:1px solid var(--border);">${esc(c.narrative)}</p>
-        ${renderConflictGatePanel(c, isClerk)}
-        <div id="chamberEvidenceHost"></div>
-        <div style="border-left:4px solid var(--navy);padding-left:12px;">
-          <h4 style="margin:0 0 8px;color:var(--navy);">AI Candidate Sections — Manual Verification</h4>
-          <div style="display:grid;gap:8px;">
-            ${laws.map((l, idx) => `
-              <div style="background:var(--bg-page);border:1px solid var(--border);border-radius:10px;padding:10px;">
-                <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;">
-                  <input type="checkbox" class="cand-verify-chk" data-index="${idx}" data-section-id="${esc(l.sectionId || `SEC-${idx + 1}`)}" ${l.verifiedByLawyer ? "checked" : ""} ${isClerk ? "disabled" : ""} style="width:auto;margin-top:3px;" />
-                  <span><strong class="mono-code">${esc(l.code)}</strong> — ${esc(l.title)}<br/><small style="color:var(--text-muted);">${esc(l.explanation)}</small></span>
-                </label>
-                <input type="text" class="cand-verify-note text-input" value="${esc(l.verificationNote || "")}" placeholder="Verification note..." ${isClerk ? "disabled" : ""} style="margin-top:6px;padding:6px;font-size:12px;" />
-              </div>`).join("")}
-          </div>
-          <div style="margin-top:10px;display:grid;gap:8px;">
-            <textarea id="lawyerOverrideNotes" rows="2" class="textarea-input" placeholder="Lawyer Override Notes..." ${isClerk ? "disabled" : ""}>${esc(c.lawyerVerification?.overrideNotes || "")}</textarea>
-            <textarea id="lawyerApprovedDraft" rows="4" class="textarea-input mono-code" style="font-size:12px;" ${isClerk ? "disabled" : ""}>${esc(c.lawyerVerification?.approvedDraft || c.analysis?.draft_application || "")}</textarea>
-            ${!isClerk ? `<button type="button" class="btn btn-navy" data-case-id="${esc(c.caseId)}" onclick="submitLawyerVerification(this.dataset.caseId)">Approve &amp; Verify for Filing</button>` : ""}
-          </div>
-        </div>
-      </div>
-
-      <div id="subtab-pane-hearing" class="${activeCaseSubTab === "hearing" ? "" : "hidden"}" style="display:grid;gap:14px;">
-        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px;">
-          <strong>${esc(hr.urgencyStatus || "NORMAL")} (${typeof hr.daysRemaining === "number" ? `${hr.daysRemaining}d` : "N/A"} • ${esc(hr.deadlineType || "NONE")})</strong>
-          <p style="margin:4px 0 0;font-size:11.5px;color:#92400e;">${esc(hr.limitationDisclaimer || "")}</p>
-        </div>
-        <div class="applicant-form" style="margin-bottom:0;">
-          <div class="form-field"><label for="hrStatus">Status</label><select id="hrStatus" class="select-input"><option value="pending_intake" ${hr.status === "pending_intake" ? "selected" : ""}>Pending Intake</option><option value="upcoming" ${hr.status === "upcoming" ? "selected" : ""}>Upcoming</option><option value="adjourned" ${hr.status === "adjourned" ? "selected" : ""}>Adjourned</option><option value="order_passed" ${hr.status === "order_passed" ? "selected" : ""}>Order Passed</option></select></div>
-          <div class="form-field"><label for="hrHearingDate">Hearing Date</label><input id="hrHearingDate" type="date" value="${esc(hr.hearingDate || "")}" /></div>
-          <div class="form-field"><label for="hrNextReason">Next Date Reason</label><input id="hrNextReason" type="text" value="${esc(hr.nextDateReason || "")}" /></div>
-          <div class="form-field"><label for="hrInterimExpiry">Interim Expiry</label><input id="hrInterimExpiry" type="date" value="${esc(hr.interimOrderExpiry || "")}" /></div>
-          <div class="form-field"><label for="hrStatDeadline">Statutory Deadline</label><input id="hrStatDeadline" type="date" value="${esc(hr.statutoryDeadlineDate || "")}" /></div>
-          <div class="form-field"><label for="hrAdjournCount">Adjournments</label><input id="hrAdjournCount" type="number" min="0" value="${Number(hr.adjournmentCount || 0)}" /></div>
-          <div class="form-field"><label for="hrCourtRoom">Court</label><input id="hrCourtRoom" type="text" value="${esc(hr.courtRoom || "")}" /></div>
-          <div class="form-field"><label for="hrNextAction">Next Action</label><input id="hrNextAction" type="text" value="${esc(hr.nextAction || "")}" /></div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input id="hrOrderSummary" type="text" class="text-input" style="flex:1;" placeholder="Order / proceedings summary..." />
-          <button type="button" class="btn btn-gold" data-case-id="${esc(c.caseId)}" onclick="submitHearingUpdate(this.dataset.caseId)">Save Hearing Update</button>
-        </div>
-        <div style="display:grid;gap:6px;">
-          ${orders.map((o) => `<div class="audit-row"><code class="mono-code">${esc(o.date)}</code> • <strong>${esc(o.outcome)}</strong>: ${esc(o.summary)}</div>`).join("")}
-        </div>
-      </div>
-
-      <div id="subtab-pane-billing" class="${activeCaseSubTab === "billing" ? "" : "hidden"}"></div>
-
-      <div>
-        <h4 style="margin:0 0 6px;font-size:13px;color:var(--navy);">Audit Log</h4>
-        <div style="display:grid;gap:6px;max-height:170px;overflow-y:auto;">
-          ${logs.slice().reverse().map((l) => `<div class="audit-row"><code class="mono-code">${esc(l.timestamp)}</code> • <strong>${esc(l.action)}</strong> — ${esc(l.details)}</div>`).join("")}
-        </div>
-      </div>
-    </div>`;
-
-  await Promise.all([loadCaseEvidence(caseId), loadCaseBilling(caseId)]);
-}
-
-async function submitLawyerVerification(caseId) {
-  const checkboxes = Array.from(document.querySelectorAll(".cand-verify-chk"));
-  const notes = Array.from(document.querySelectorAll(".cand-verify-note"));
-  const verifications = checkboxes.map((chk, idx) => ({ index: idx, sectionId: chk.dataset.sectionId, verifiedByLawyer: chk.checked, verificationNote: notes[idx]?.value || "" }));
+async function submitNewTask(e) {
+  e.preventDefault();
   try {
-    const resp = await fetch("/api/cases", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId, action: "verify_sections", verifications, overrideNotes: document.getElementById("lawyerOverrideNotes").value.trim(), approvedDraft: document.getElementById("lawyerApprovedDraft").value }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    showChamberAlert("Sections verified & override saved.", true);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Verification failed."); }
+    await apiJson("/api/chamber-tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: document.getElementById("tskTitle").value,
+        caseId: document.getElementById("tskCaseId").value || null,
+        category: document.getElementById("tskCategory").value,
+        assigneeRole: document.getElementById("tskRole").value,
+        dueDate: document.getElementById("tskDue").value || null
+      })
+    });
+    showBanner("Team task added.", "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
-async function submitHearingUpdate(caseId) {
+async function toggleTaskStatus(btnEl) {
   try {
-    const resp = await fetch("/api/cases", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caseId, action: "update_hearing", status: document.getElementById("hrStatus").value, hearingDate: document.getElementById("hrHearingDate").value || null, nextDateReason: document.getElementById("hrNextReason").value, interimOrderExpiry: document.getElementById("hrInterimExpiry").value || null, statutoryDeadlineDate: document.getElementById("hrStatDeadline").value || null, adjournmentCount: document.getElementById("hrAdjournCount").value, courtRoom: document.getElementById("hrCourtRoom").value, nextAction: document.getElementById("hrNextAction").value, orderSummary: document.getElementById("hrOrderSummary").value }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    showChamberAlert("Hearing & limitation radar updated.", true);
-    await loadChamberDocket();
-  } catch (err) { showChamberAlert(err?.message || "Update failed."); }
+    await apiJson("/api/chamber-tasks", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId: btnEl.dataset.taskId, status: btnEl.dataset.status })
+    });
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
 
 async function saveAdvocateProfile(e) {
   e.preventDefault();
   try {
-    const resp = await fetch("/api/advocates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: document.getElementById("advNameInput").value, barCouncilId: document.getElementById("advBarIdInput").value, provinces: [document.getElementById("advProvinceInput").value.trim()], districts: document.getElementById("advDistrictsInput").value.split(",").map((s) => s.trim()).filter(Boolean), practiceAreas: ["criminal_homicide", "land_encroachment", "civil", "family", "cyber_peca", "consumer_labour"], chamberAddress: document.getElementById("advAddressInput").value, available: document.getElementById("advAvailableCheck").checked }) });
-    if (resp.status === 401) return showLogin();
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error);
-    showChamberAlert(`Profile '${data.advocate.name}' saved for chamber ${chamberUser?.chamberId}.`, true);
-  } catch (err) { showChamberAlert(err?.message || "Profile save failed."); }
+    const data = await apiJson("/api/advocates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: document.getElementById("setAdvName").value,
+        barCouncilId: document.getElementById("setAdvBar").value,
+        provinces: [document.getElementById("setAdvProv").value.trim()],
+        districts: document.getElementById("setAdvDist").value.split(",").map((s) => s.trim()).filter(Boolean),
+        practiceAreas: ["criminal_homicide", "land_encroachment", "civil", "family", "cyber_peca", "consumer_labour"],
+        chamberAddress: document.getElementById("setAdvAddr").value,
+        available: document.getElementById("setAdvAvail").checked
+      })
+    });
+    showBanner(`Saved Bar profile for '${data.advocate.name}' (${STATE.user?.chamberId}).`, "success");
+  } catch (err) {
+    if (!err.isAuth) showBanner(err.message);
+  }
 }
+
+function exportChamberBackup(format) {
+  if (!STATE.user || STATE.user.role === "chamber_clerk") {
+    return showBanner("Only Advocates may export Chamber backups.", "warn");
+  }
+  window.open(`/api/export?format=${encodeURIComponent(format)}`, "_blank", "noopener,noreferrer");
+}
+
+// Keyboard shortcut '/' focuses global search
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable) {
+    e.preventDefault();
+    document.getElementById("globalSearchInput")?.focus();
+  }
+});
 
 document.addEventListener("DOMContentLoaded", checkChamberSession);

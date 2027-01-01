@@ -1,10 +1,3 @@
-All three deliverables keep **Citizen (`/`)** and **Chamber OS (`/chamber`)** decoupled with zero required connection, preserve all existing `/api/*` contracts, `chamberId` tenant isolation, auth cookies, and Supabase RLS, and leave `style.css`, `chamber.html`, and `chamber.css` untouched.
-
----
-
-### 1. `index.html` (Updated — `#recommendedAdvocatesSection` always visible below main flow)
-
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -324,36 +317,6 @@ All three deliverables keep **Citizen (`/`)** and **Chamber OS (`/chamber`)** de
           <span id="errVaultFile" class="field-error hidden"></span>
           <div id="localHashPreviewList" class="list-stack"></div>
           <div id="sealedEvidenceList" class="list-stack" style="margin-top:8px;"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ALWAYS VISIBLE, NON-BLOCKING OPTIONAL CONSENT REVIEW & HYDERABAD/SINDH DIRECTORY -->
-    <section id="recommendedAdvocatesSection" class="container citizen-col no-print" style="padding-top:16px;">
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <span class="navy-code-badge">Optional • Off by Default</span>
-            <h3 id="lblOptionalConsentTitle">Optional Consent Review (Off by Default)</h3>
-            <p id="lblOptionalConsentSub" class="muted-xs" style="margin:2px 0 0;">
-              Sharing your situation with an Advocate Chamber is <strong>completely optional</strong>. You can read your Legal Analysis, download your Complaint PDF, open Gmail, and use Call Now numbers without connecting to <code class="mono-code">/chamber</code>.
-            </p>
-          </div>
-        </div>
-
-        <div class="consent-control-box">
-          <label class="consent-switch-label">
-            <input type="checkbox" id="consentToggle" onchange="handleConsentToggle()" />
-            <span><strong>Optional: Share with an Advocate Chamber</strong> (off by default — turn on only if you choose to have your saved online case reviewed).</span>
-          </label>
-          <div id="consentStatusBox" class="consent-status private">
-            <strong>Off by Default (Private)</strong> — No case is shared with <code class="mono-code">/chamber</code> unless you finish an online analysis and switch this on yourself.
-          </div>
-        </div>
-
-        <div style="margin-top:14px;">
-          <div class="box-label" style="margin-bottom:8px;">Local Legal Aid &amp; Bar Directory (Default: Hyderabad, Sindh)</div>
-          <div id="advocatesList" style="display:grid;gap:10px;"></div>
         </div>
       </div>
     </section>

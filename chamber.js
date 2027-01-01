@@ -318,7 +318,7 @@ function navigateModule(mod) {
 function triggerPrimaryCta() {
   const m = STATE.module;
   if (m === "overview") return openAddCaseModal();
-if (m === "docket") return openAddCaseModal();
+  if (m === "docket") return openAddCaseModal();
   if (m === "hearings") return document.getElementById("hearingFormAnchor")?.scrollIntoView({ behavior: "smooth" });
   if (m === "limitation") return navigateModule("docket");
   if (m === "conflicts") return document.getElementById("cgRunCheckBtn")?.click();

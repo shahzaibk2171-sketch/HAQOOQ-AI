@@ -54,16 +54,17 @@ module.exports = async function handler(req, res) {
     if (!session) return;
 
     try {
-      const rawCases = (await store.listConsentedCases({
-        chamberId: session.chamberId,
-        status: q.status || "",
-        practiceArea: q.practiceArea || ""
-      c.source === "chamber"
+     const rawCases = (
+        await store.listConsentedCases({
+          chamberId: session.chamberId,
+          status: q.status || "",
+          practiceArea: q.practiceArea || "",
+        })
+      ).filter((c) => c && c.source === "chamber");
 
       const evaluated = rawCases.map((c) => evaluateCaseLimitation(c));
       const sortedRadar = sortCasesByLimitationRadar(evaluated);
       const cases = q.sort === "limitation" ? sortedRadar : evaluated;
-
       return res.status(200).json({
         cases,
         limitationRadar: sortedRadar.map((c) => ({

@@ -27,8 +27,8 @@ const MAX_VAULT_BYTES = 4 * 1024 * 1024;
 const ALLOWED_VAULT_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
 
 const MODULE_META = {
-  overview: { title: "Overview", sub: "Chamber KPIs, Today's Cause List & urgent limitation radar", cta: "Sync Docket" },
-  docket: { title: "Active Docket", sub: "Chamber matters filtered by court, practice area & status", cta: "Open Cause List" },
+  overview: overview: { title: "Overview", sub: "Chamber KPIs, Today's Cause List & urgent limitation radar", cta: "+ Add Case" },
+  docket: { title: "Active Docket", sub: "Chamber matters filtered by court, practice area & status", cta: "+ Add Case" },
   hearings: { title: "Cause List & Hearings", sub: "Courtrooms, benches, adjournments & next-date orders", cta: "Log Hearing Update" },
   limitation: { title: "Limitation Radar", sub: "Statutory filing windows & interim stay/bail expiry", cta: "Open Cause List" },
   conflicts: { title: "Conflict Gate & Audit", sub: "Party/CNIC-hash screening & chamber audit trail", cta: "Run Conflict Check" },

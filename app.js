@@ -417,9 +417,7 @@ async function analyzeIssue() {
       jurisdiction: { province, district, tehsilOrArea: area },
       practiceArea,
       incidentDate,
-      narrative,
-      consentGiven: false,
-      auditLog: []
+      narrative
     };
     sealedEvidenceList = [];
     renderWorkspaceResults(parsed);
@@ -481,9 +479,7 @@ function buildOfflineCitizenDraft() {
     jurisdiction: { province, district, tehsilOrArea: area },
     practiceArea,
     incidentDate,
-    narrative,
-    consentGiven: false,
-    auditLog: []
+    narrative
   };
 
   renderWorkspaceResults(offlineData);
@@ -575,7 +571,6 @@ function renderWorkspaceResults(data) {
 
   renderLocalHashPreviews();
   renderSealedEvidenceList();
-  renderConsentPanel();
 }
 
 // ============================================================================
@@ -926,7 +921,7 @@ async function uploadSelectedToVault() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           caseId: currentCase.caseId, fileName: item.fileName, mimeType: item.mimeType,
-          contentBase64, documentType: item.documentType, consentToken: currentCase.consentToken || undefined
+          contentBase64, documentType: item.documentType
         })
       });
       const data = await resp.json();
@@ -954,7 +949,7 @@ async function verifySealedEvidence(btnEl) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         caseId: currentCase.caseId, evidenceId, fileName: file.name, mimeType: file.type,
-        contentBase64, consentToken: currentCase.consentToken || undefined
+        contentBase64
       })
     });
     const data = await resp.json();
@@ -983,7 +978,7 @@ function renderSealedEvidenceList() {
 }
 
 // ============================================================================
-// Legal Aid / Bar Association Directory Cards (Address/Copy + Call Now) & Sharing
+// Legal Aid / Bar Association Directory Cards (Address/Copy + Call Now only)
 // ============================================================================
 async function copyAdvocateCardInfo(btnEl) {
   if (!btnEl) return;
@@ -1061,84 +1056,6 @@ async function loadRecommendedAdvocates({ province, district, tehsilOrArea, prac
     }).join("");
   } catch (err) {
     listEl.innerHTML = `<div class="alert-box"><span>${escapeHtml(err?.message || "Could not load advocate list.")}</span></div>`;
-  }
-}
-
-async function handleConsentToggle(advocateId = null, advocateName = null) {
-  if (!currentCase?.caseId || String(currentCase.caseId).startsWith("OFFLINE-")) {
-    showAlert("Connect online first to share your case with an Advocate Chamber.", "info");
-    document.getElementById("consentToggle").checked = false;
-    return;
-  }
-
-  const consentGiven = document.getElementById("consentToggle").checked;
-  if (!consentGiven) return revokeAccessInstant();
-
-  try {
-    const resp = await fetch("/api/cases", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        caseId: currentCase.caseId,
-        action: "update_consent",
-        consentGiven: true,
-        assignedAdvocateId: advocateId || currentCase.assignedAdvocateId || null
-      })
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Could not share case.");
-    currentCase = data.case;
-    renderConsentPanel(advocateName);
-  } catch (err) {
-    document.getElementById("consentToggle").checked = Boolean(currentCase?.consentGiven);
-    showAlert(err?.message || "Could not update sharing setting.", "info");
-  }
-}
-
-async function revokeAccessInstant() {
-  if (!currentCase?.caseId || !currentCase?.consentToken) {
-    document.getElementById("consentToggle").checked = false;
-    return;
-  }
-  try {
-    const resp = await fetch("/api/cases", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        caseId: currentCase.caseId,
-        action: "revoke_consent",
-        consentToken: currentCase.consentToken,
-        reason: "Citizen turned off sharing."
-      })
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Could not stop sharing.");
-    currentCase = data.case;
-    renderConsentPanel();
-    showAlert("Sharing turned off. Your case is private again.", "info");
-  } catch (err) {
-    document.getElementById("consentToggle").checked = Boolean(currentCase?.consentGiven);
-    showAlert(err?.message || "Could not update sharing setting.", "info");
-  }
-}
-
-function renderConsentPanel(advocateName = null) {
-  const toggle = document.getElementById("consentToggle");
-  const statusBox = document.getElementById("consentStatusBox");
-  if (!currentCase) return;
-  toggle.checked = Boolean(currentCase.consentGiven);
-
-  if (currentCase.consentGiven) {
-    statusBox.className = "consent-status granted";
-    statusBox.innerHTML = `
-      <strong>Shared With Advocate Chamber</strong>${advocateName ? ` (${escapeHtml(advocateName)})` : ""} — Ref <code class="mono-code">${escapeHtml(currentCase.caseId)}</code>.
-      <div style="margin-top:8px;">
-        <button type="button" id="revokeConsentBtn" class="btn btn-danger-solid" onclick="revokeAccessInstant()">Stop Sharing Now</button>
-      </div>
-    `;
-  } else {
-    statusBox.className = "consent-status private";
-    statusBox.innerHTML = `<strong>Private on Your Device</strong> — Not shared with any chamber until you switch this on.`;
   }
 }
 

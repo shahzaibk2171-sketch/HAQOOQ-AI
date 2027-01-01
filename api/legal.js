@@ -1,23 +1,34 @@
+const { applyRateLimit } = require("./_lib/rate-limit");
+const { createStorageAdapter } = require("./_lib/storage-adapter");
+const {
+  PRACTICE_AREAS,
+  detectEmergencyPriority,
+  enrichAnalysisForChamber,
+  buildNewCaseRecord
+} = require("./_lib/case-schema");
+
+const store = createStorageAdapter();
+
 module.exports = async function handler(req, res) {
-  // CORS headers
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Cache-Control", "no-store");
 
-  if (req.method === "OPTIONS") {
-    return res.status(200).end();
-  }
-
+  if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed. Use POST." });
+    return res.status(405).json({ error: "Method not allowed. Use POST.", code: "METHOD_NOT_ALLOWED" });
   }
+
+  if (!(await applyRateLimit(req, res, "legal"))) return;
 
   const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
   const groqKey = (process.env.GROQ_API_KEY || "").trim();
 
   if (!geminiKey && !groqKey) {
-    return res.status(500).json({
-      error: "Server configuration error: Neither GEMINI_API_KEY nor GROQ_API_KEY is configured."
+    return res.status(503).json({
+      error: "Server configuration error: Neither GEMINI_API_KEY nor GROQ_API_KEY is configured.",
+      code: "MISSING_AI_CREDENTIALS"
     });
   }
 
@@ -26,24 +37,35 @@ module.exports = async function handler(req, res) {
     try {
       body = JSON.parse(body);
     } catch {
-      return res.status(400).json({ error: "Invalid JSON request body." });
+      return res.status(400).json({ error: "Invalid JSON request body.", code: "INVALID_JSON" });
     }
   }
 
-  if (!body || typeof body.issue !== "string") {
-    return res.status(400).json({ error: "Please provide your legal issue as a text string." });
+  const narrative = String(body?.narrative || body?.issue || "").trim();
+  const language = body?.language === "roman_urdu" ? "roman_urdu" : "en";
+  const practiceArea = PRACTICE_AREAS.includes(body?.practiceArea) ? body.practiceArea : "civil";
+  const jurisdiction = body?.jurisdiction || {
+    province: body?.province || "Sindh",
+    district: body?.district || body?.city || "Hyderabad",
+    city: body?.city || body?.district || "Hyderabad",
+    tehsilOrArea: body?.tehsilOrArea || body?.area || ""
+  };
+  const incidentDate = body?.incidentDate || new Date().toISOString().slice(0, 10);
+
+  if (!narrative || narrative.length < 10) {
+    return res.status(400).json({
+      error: "Please describe your legal issue in at least 10 characters.",
+      code: "VALIDATION_ERROR"
+    });
+  }
+  if (narrative.length > 4000) {
+    return res.status(400).json({
+      error: "Input is too long. Please keep it under 4000 characters.",
+      code: "VALIDATION_ERROR"
+    });
   }
 
-  const issue = body.issue.trim();
-  const language = body.language === "roman_urdu" ? "roman_urdu" : "en";
-
-  if (!issue) {
-    return res.status(400).json({ error: "Legal issue description cannot be empty." });
-  }
-
-  if (issue.length >= 4000) {
-    return res.status(400).json({ error: "Input is too long. Please keep it under 4000 characters." });
-  }
+  const emergencyProtocol = detectEmergencyPriority({ practiceArea, narrative });
 
   const languageInstruction =
     language === "roman_urdu"
@@ -54,68 +76,62 @@ module.exports = async function handler(req, res) {
 
 MANDATORY PAKISTANI STATUTORY RULES:
 1. Verified Statutes & Exact Enactment Years:
-   - Constitution of Pakistan 1973 (Fundamental Rights Articles 8–28, Writ Jurisdiction Article 199)
-   - Pakistan Penal Code 1860 (PPC 1860)
-   - Code of Criminal Procedure 1898 (CrPC 1898, Second Schedule)
-   - Code of Civil Procedure 1908 (CPC 1908)
+   - Constitution of Pakistan 1973 (Articles 4, 8–28, Writ Jurisdiction Article 199)
+   - Pakistan Penal Code 1860 (PPC 1860 — including Sections 300/302 Qatl-i-Amd, 324 Attempt to Qatl, 420 Cheating, 406 Criminal Breach of Trust, 489-F Dishonoured Cheque, 506-I/II)
+   - Code of Criminal Procedure 1898 (CrPC 1898, Second Schedule — Section 154 FIR, Sections 22-A/22-B Justice of Peace, 497/498 Bail)
+   - Code of Civil Procedure 1908 (CPC 1908) & Specific Relief Act 1877 (Section 9)
+   - Illegal Dispossession Act 2005 & Provincial Land Revenue / Rent Laws (Sindh Rented Premises Ordinance 1979, Punjab Rented Premises Act 2009)
    - Prevention of Electronic Crimes Act 2016 (PECA 2016 — NEVER 2015 or 2017)
-   - Muslim Family Laws Ordinance 1961 (MFLO 1961)
-   - Sindh Rented Premises Ordinance 1979 / Punjab Rented Premises Act 2009
-   - Provincial Consumer Protection Acts (Punjab Consumer Protection Act 2005, Sindh Consumer Protection Act 2014, KP Consumer Protection Act 1997, Balochistan Consumer Protection Act 2003, Islamabad Consumer Protection Act 1995)
+   - Muslim Family Laws Ordinance 1961 (MFLO 1961) & West Pakistan Family Courts Act 1964
+   - Provincial Consumer & Labour Protection Acts
 
 2. PECA 2016 Section 43 (Cognizable vs. Non-Cognizable):
-   - Under Section 43 of PECA 2016, ONLY Sections 10 (Cyber terrorism), 21 (Offences against modesty of a natural person and minor), and 22 (Child pornography) are Cognizable.
-   - ALL other PECA 2016 sections (including Sections 14, 16, 20, 24, 26) are Non-Cognizable and investigated by FIA Cyber Crime Wing (NR3C) / NCCIA with Magistrate permission.
-   - Local police stations (SHO) register FIRs u/s 154 CrPC 1898 ONLY for cognizable PPC offences (such as PPC Section 420), whereas cybercrime components are investigated by FIA Cyber Crime Wing (NR3C) / NCCIA.
+   - ONLY Sections 10, 21, and 22 of PECA 2016 are Cognizable; all other PECA sections (including 14, 16, 20, 24, 26) are Non-Cognizable and investigated by FIA Cyber Crime Wing (NR3C) / NCCIA with Magistrate permission.
+   - Local police (SHO) register FIRs u/s 154 CrPC 1898 ONLY for cognizable PPC offences (such as PPC 302, 324, 420, 406, 489-F).
 
-3. Exact PECA 2016 & PPC 1860 Fines (PKR) and Bail Status:
-   - PECA 2016 Section 14 (Electronic fraud / online banking & JazzCash OTP fraud): Up to 2 years imprisonment, or fine up to PKR 10,000,000 (1 Crore), or both; Non-Cognizable & Bailable (pair with PECA 2016 Section 16 for fake official identity and PPC 1860 Section 420 for police FIR).
-   - PECA 2016 Section 16 (Identity theft / fake profiles): Up to 3 years imprisonment, or fine up to PKR 5,000,000 (50 Lakh), or both; Non-Cognizable & Bailable.
-   - PECA 2016 Section 20 (Online defamation / dignity): Up to 3 years imprisonment, or fine up to PKR 1,000,000 (10 Lakh), or both; Non-Cognizable, Bailable & Compoundable.
-   - PECA 2016 Section 21 (Non-consensual intimate images/videos, deepfakes, blackmail): Up to 5 years imprisonment (7 years if minor), or fine up to PKR 5,000,000 (50 Lakh), or both; Cognizable, Non-Bailable & Non-Compoundable (NEVER cite Section 22 for adult intimate image leaks).
-   - PECA 2016 Section 22 / 22-A (CSAM / child pornography): Strictly minors only; 14–20 years imprisonment plus fine up to PKR 1,000,000; Cognizable & Non-Bailable.
-   - PECA 2016 Section 24 (Cyber stalking): Up to 3 years imprisonment, or fine up to PKR 1,000,000, or both; Non-Cognizable & Bailable.
-   - PPC 1860 Section 420 (Cheating and dishonestly inducing delivery of property): Up to 7 years imprisonment + fine; Cognizable & Bailable (CrPC 1898 Second Schedule).
-   - PPC 1860 Section 406 (Criminal Breach of Trust): Up to 7 years imprisonment, or fine, or both; Cognizable & Non-Bailable.
-   - PPC 1860 Section 489-F (Dishonoured Cheque): Up to 3 years imprisonment, or fine, or both; Cognizable & Non-Bailable.
-   - PPC 1860 Section 506-I (Simple threat): Up to 2 years, or fine, or both; Non-Cognizable & Bailable.
-   - PPC 1860 Section 506-II (Death or grievous hurt threat): Up to 7 years, or fine, or both; Non-Cognizable & Non-Bailable.
-   - CrPC 1898 Sections 22-A / 22-B: Petition before Ex-Officio Justice of Peace (Sessions Judge) if local police (SHO) refuse to register an FIR u/s 154 CrPC for a cognizable offence.
+3. Exact Fines & Bail Status:
+   - PECA 2016 Sec 14: up to 2 yrs or PKR 10,000,000; Non-Cognizable & Bailable.
+   - PECA 2016 Sec 16: up to 3 yrs or PKR 5,000,000; Non-Cognizable & Bailable.
+   - PECA 2016 Sec 20: up to 3 yrs or PKR 1,000,000; Non-Cognizable, Bailable & Compoundable.
+   - PECA 2016 Sec 21: up to 5 yrs (7 yrs if minor) or PKR 5,000,000; Cognizable, Non-Bailable & Non-Compoundable.
+   - PECA 2016 Sec 22/22-A: Strictly minors; 14–20 yrs + PKR 1,000,000; Cognizable & Non-Bailable.
+   - PPC 1860 Sec 302: Qatl-i-Amd (Death / Life imprisonment / Tazir per Sec 302); Cognizable & Non-Bailable.
+   - PPC 1860 Sec 420: Cognizable & Bailable; PPC 406 & 489-F: Cognizable & Non-Bailable.
 
-4. Mandatory Bare Act Verification Reference:
-   - In "penalty_and_bail.details", always mention "pakistancode.gov.pk" so citizens can verify the official Bare Act text directly.
+4. Always reference "pakistancode.gov.pk" in "penalty_and_bail.details" so citizens and lawyers can verify the Bare Act.
 
 5. Language Rule:
 ${languageInstruction}
 
-6. STRICT JSON OUTPUT SCHEMA (Return ONLY valid JSON with these exact 6 keys):
+6. STRICT JSON OUTPUT SCHEMA (Return ONLY valid JSON with these 6 keys):
 {
-  "issue_summary": "Crisp 1-line summary of the legal matter",
+  "issue_summary": "Crisp 1-line summary",
   "applicable_laws": [
     {
-      "code": "Exact statute with enactment year and section/article (e.g., PECA 2016 Section 14, PPC 1860 Section 420, CrPC 1898 Section 22-A)",
+      "code": "Exact statute with enactment year and section/article",
       "title": "Official statutory title in English",
-      "explanation": "Clear explanation of how this law applies and its Cognizable/Non-Cognizable status"
+      "explanation": "Explanation of applicability and cognizable/non-cognizable status"
     }
   ],
   "penalty_and_bail": {
-    "punishment": "Exact statutory imprisonment term or civil remedy",
-    "fine": "Exact statutory fine in PKR or compensation",
-    "bail_status": "Bailable / Non-Bailable / Bailable & Compoundable / Non-Bailable & Non-Compoundable / Civil Matter (N/A)",
-    "details": "Cognizable vs. Non-Cognizable note, practical bail/FIR guidance, and reference to pakistancode.gov.pk to verify the Bare Act"
+    "punishment": "Imprisonment term or civil remedy",
+    "fine": "Statutory fine in PKR or compensation",
+    "bail_status": "Bailable / Non-Bailable / Civil Matter (N/A)",
+    "details": "Cognizable vs Non-Cognizable note + pakistancode.gov.pk verification note"
   },
-  "recommended_forum": "Exact authority or court to approach (e.g., FIA Cyber Crime Wing (NR3C) / NCCIA, Area Police Station (SHO) u/s 154 CrPC / Ex-Officio Justice of Peace u/s 22-A CrPC, Rent Controller, Consumer Court, Family Court, Civil Court, or High Court u/s Article 199)",
-  "step_by_step_action": [
-    "Practical step 1",
-    "Practical step 2",
-    "Practical step 3"
-  ],
-  "draft_application": "Formal complaint/application draft in Pakistani English addressed to the exact authority with [Your Name], [Father's/Husband's Name], [CNIC], [Address], [Phone], and [Date] placeholders."
+  "recommended_forum": "Exact authority/court for the user's district & province",
+  "step_by_step_action": ["Step 1", "Step 2", "Step 3"],
+  "draft_application": "Formal application draft addressed to the exact authority in the user's district with [Your Name], [CNIC], [Phone], [Date] placeholders."
 }`;
 
-  function parseAndNormalizeResponse(rawText) {
-    if (!rawText || typeof rawText !== "string") return null;
+  const userPrompt = `Jurisdiction: ${jurisdiction.tehsilOrArea ? `${jurisdiction.tehsilOrArea}, ` : ""}${jurisdiction.district}, ${jurisdiction.province}
+Practice Area: ${practiceArea}
+Incident Date: ${incidentDate}
+Attached Document Count: ${Array.isArray(body?.attachments) ? body.attachments.length : 0}
+Citizen Narrative: ${narrative}`;
 
+  function parseAndNormalize(rawText) {
+    if (!rawText || typeof rawText !== "string") return null;
     const cleaned = rawText
       .replace(/<think>[\s\S]*?<\/think>/gi, "")
       .replace(/^```json\s*/i, "")
@@ -123,23 +139,20 @@ ${languageInstruction}
       .replace(/```$/i, "")
       .trim();
 
-    if (!cleaned) return null;
-
     let parsed = null;
     try {
       parsed = JSON.parse(cleaned);
     } catch {
-      const firstBrace = cleaned.indexOf("{");
-      const lastBrace = cleaned.lastIndexOf("}");
-      if (firstBrace !== -1 && lastBrace > firstBrace) {
+      const first = cleaned.indexOf("{");
+      const last = cleaned.lastIndexOf("}");
+      if (first !== -1 && last > first) {
         try {
-          parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+          parsed = JSON.parse(cleaned.slice(first, last + 1));
         } catch {
           parsed = null;
         }
       }
     }
-
     if (!parsed || typeof parsed !== "object") return null;
 
     const bareActNote =
@@ -147,188 +160,151 @@ ${languageInstruction}
         ? "Asal Bare Act ki tasdeeq ke liye pakistancode.gov.pk dekhein."
         : "Verify the official Bare Act text at pakistancode.gov.pk.";
 
-    let penaltyAndBail = parsed.penalty_and_bail;
-    if (penaltyAndBail && typeof penaltyAndBail === "object") {
-      const existingDetails = String(penaltyAndBail.details || "").trim();
-      const updatedDetails = /pakistancode\.gov\.pk/i.test(existingDetails)
-        ? existingDetails
-        : [existingDetails, bareActNote].filter(Boolean).join(" ");
-
-      penaltyAndBail = {
-        punishment: penaltyAndBail.punishment || "",
-        fine: penaltyAndBail.fine || "",
-        bail_status: penaltyAndBail.bail_status || "",
-        details: updatedDetails
+    let pb = parsed.penalty_and_bail;
+    if (pb && typeof pb === "object") {
+      const details = String(pb.details || "").trim();
+      pb = {
+        punishment: pb.punishment || "",
+        fine: pb.fine || "",
+        bail_status: pb.bail_status || "",
+        details: /pakistancode\.gov\.pk/i.test(details) ? details : [details, bareActNote].filter(Boolean).join(" ")
       };
     } else {
-      const textVal = String(penaltyAndBail || "").trim();
-      penaltyAndBail = {
-        punishment: textVal || "See statutory sections above",
-        fine: "As prescribed under applicable statute",
-        bail_status: "Consult applicable CrPC 1898 Second Schedule",
-        details: /pakistancode\.gov\.pk/i.test(textVal) ? textVal : [textVal, bareActNote].filter(Boolean).join(" ")
+      const t = String(pb || "").trim();
+      pb = {
+        punishment: t || "See applicable statutory sections",
+        fine: "As prescribed under statute",
+        bail_status: "Refer to CrPC 1898 Second Schedule",
+        details: /pakistancode\.gov\.pk/i.test(t) ? t : [t, bareActNote].filter(Boolean).join(" ")
       };
     }
 
-    return {
-      issue_summary: parsed.issue_summary || "Pakistani Legal Guidance",
-      applicable_laws: Array.isArray(parsed.applicable_laws) ? parsed.applicable_laws : [],
-      penalty_and_bail: penaltyAndBail,
-      recommended_forum: parsed.recommended_forum || "Nearest Civil Court / Police Station / FIA Cyber Crime Wing (NR3C)",
-      step_by_step_action: Array.isArray(parsed.step_by_step_action) ? parsed.step_by_step_action : [],
-      draft_application: parsed.draft_application || ""
-    };
+    return enrichAnalysisForChamber(
+      {
+        issue_summary: parsed.issue_summary || "Pakistani Legal Assessment",
+        applicable_laws: Array.isArray(parsed.applicable_laws) ? parsed.applicable_laws : [],
+        penalty_and_bail: pb,
+        recommended_forum: parsed.recommended_forum || "District & Sessions Court / Area Police Station",
+        step_by_step_action: Array.isArray(parsed.step_by_step_action) ? parsed.step_by_step_action : [],
+        draft_application: parsed.draft_application || ""
+      },
+      practiceArea
+    );
   }
 
+  let analysis = null;
   let lastStatus = 503;
-  let lastError = "Legal AI services are temporarily busy. Please try again shortly.";
+  let lastError = "Legal AI engines are currently unavailable. Please retry.";
 
-  // ---------------------------------------------------------------------------
-  // PRIMARY ENGINE: Google Gemini Free Tier Multi-Model Sequential Fallback
-  // ---------------------------------------------------------------------------
+  // Primary Engine: Gemini Free Tier Fallback
   if (geminiKey) {
-    const GEMINI_MODELS = [
-      "gemini-3.8-flash",
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite"
-    ];
-
-    const geminiPayload = {
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: `Citizen's legal issue: ${issue}` }]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.0,
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingLevel: "LOW" }
-      }
-    };
-
-            for (let i = 0; i < GEMINI_MODELS.length; i++) {
-      const model = GEMINI_MODELS[i];
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
+    const models = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+    for (const model of models) {
       try {
-        const fetchOptions = {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const fetchOpts = {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiKey.trim()
-          },
-          body: JSON.stringify(geminiPayload)
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.0,
+              responseMimeType: "application/json",
+              thinkingConfig: { thinkingLevel: "LOW" }
+            }
+          })
         };
-
         if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          fetchOptions.signal = AbortSignal.timeout(4500);
+          fetchOpts.signal = AbortSignal.timeout(4800);
         }
-
-        const geminiResponse = await fetch(endpoint, fetchOptions);
-        const geminiRaw = await geminiResponse.text();
-
-        let geminiData = null;
-        try {
-          geminiData = JSON.parse(geminiRaw);
-        } catch {
-          lastStatus = 502;
-          lastError = `Gemini (${model}) returned malformed HTTP response (${geminiResponse.status}).`;
+        const resp = await fetch(endpoint, fetchOpts);
+        const data = JSON.parse(await resp.text());
+        if (!resp.ok) {
+          lastStatus = resp.status;
+          lastError = data?.error?.message || `Gemini (${model}) HTTP ${resp.status}`;
           continue;
         }
-
-        if (!geminiResponse.ok) {
-          lastStatus = geminiResponse.status;
-          lastError = geminiData?.error?.message || `Gemini (${model}) failed with HTTP ${geminiResponse.status}.`;
-          if (geminiResponse.status === 503 || geminiResponse.status === 429 || geminiResponse.status === 404) {
-            continue;
-          }
-          continue;
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const raw = parts.filter((p) => !p?.thought && typeof p?.text === "string").map((p) => p.text).join("\n");
+        const parsed = parseAndNormalize(raw);
+        if (parsed) {
+          analysis = parsed;
+          break;
         }
-
-        const parts = geminiData?.candidates?.[0]?.content?.parts || [];
-        const rawContent = parts
-          .filter((part) => !part?.thought && typeof part?.text === "string")
-          .map((part) => part.text)
-          .join("\n");
-
-        const normalized = parseAndNormalizeResponse(rawContent);
-        if (normalized) {
-          return res.status(200).json(normalized);
-        }
-
-        lastStatus = 502;
-        lastError = `Gemini (${model}) returned unparseable legal JSON.`;
       } catch (err) {
         lastStatus = 503;
-        lastError = err?.message || `Timeout or network error contacting Gemini (${model}).`;
+        lastError = err?.message || `Gemini (${model}) error`;
       }
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // AUTOMATIC BACKUP ENGINE: Groq Free Tier (qwen/qwen3.8-27b)
-  // ---------------------------------------------------------------------------
-  if (groqKey) {
+  // Backup Engine: Groq
+  if (!analysis && groqKey) {
     try {
-      const groqFetchOptions = {
+      const fetchOpts = {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${groqKey.trim()}`
-
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
         body: JSON.stringify({
           model: "qwen/qwen3.8-27b",
           temperature: 0.0,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
-            { role: "user", content: `Citizen's legal issue: ${issue}` }
+            { role: "user", content: userPrompt }
           ]
         })
       };
-
       if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-        groqFetchOptions.signal = AbortSignal.timeout(8500);
+        fetchOpts.signal = AbortSignal.timeout(5000);
       }
-
-      const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", groqFetchOptions);
-      const groqRaw = await groqResponse.text();
-
-      let groqData = null;
-      try {
-        groqData = JSON.parse(groqRaw);
-      } catch {
-        return res.status(502).json({
-          error: `Backup Groq API returned an invalid response (HTTP ${groqResponse.status}).`
-        });
+      const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", fetchOpts);
+      const data = JSON.parse(await resp.text());
+      if (resp.ok) {
+        analysis = parseAndNormalize(data?.choices?.[0]?.message?.content || "");
+      } else {
+        lastStatus = resp.status;
+        lastError = data?.error?.message || lastError;
       }
-
-      if (!groqResponse.ok) {
-        return res.status(groqResponse.status).json({
-          error: groqData?.error?.message || lastError
-        });
-      }
-
-      const rawGroqContent = groqData?.choices?.[0]?.message?.content || "";
-      const normalized = parseAndNormalizeResponse(rawGroqContent);
-
-      if (normalized) {
-        return res.status(200).json(normalized);
-      }
-
-      return res.status(502).json({
-        error: "Backup engine returned malformed JSON. Please try again."
-      });
     } catch (err) {
       lastStatus = 503;
       lastError = err?.message || lastError;
     }
   }
 
-  return res.status(lastStatus).json({ error: lastError });
+  if (!analysis) {
+    return res.status(lastStatus).json({ error: lastError, code: "AI_ENGINE_UNAVAILABLE" });
+  }
+
+  // Persist unified Case record when requested (or default true for structured intake)
+  let caseRecord = null;
+  if (body?.persistCase !== false) {
+    const built = buildNewCaseRecord({
+      jurisdiction,
+      practiceArea,
+      incidentDate,
+      narrative,
+      attachments: body?.attachments,
+      language,
+      analysis
+    });
+
+    if (built.ok) {
+      try {
+        caseRecord = await store.createCase(built.value);
+      } catch (err) {
+        return res.status(500).json({
+          error: `Analysis succeeded but case persistence failed: ${err?.message}`,
+          code: "CASE_PERSIST_ERROR"
+        });
+      }
+    }
+  }
+
+  return res.status(200).json({
+    ...analysis,
+    emergency_protocol: emergencyProtocol,
+    caseId: caseRecord?.caseId || null,
+    caseRecord
+  });
 };

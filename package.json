@@ -1,0 +1,13 @@
+{
+  "name": "haqooq-ai",
+  "version": "2.0.0",
+  "private": true,
+  "description": "HAQOOQ-AI Two-Surface Pakistani Legal Rights & Chamber OS",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

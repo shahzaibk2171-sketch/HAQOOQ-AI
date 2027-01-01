@@ -1,20 +1,15 @@
-const CACHE_NAME = "haqooqai-static-v11";
+const CACHE_NAME = "haqooqai-static-v2";
 const STATIC_ASSETS = [
-  "./",
-  "./index.html",
-  "./style.css",
-  "./app.js",
-  "./manifest.json",
-  "./logo.png",
-  "./icon-192.png",
-  "./icon-512.png"
+  "/",
+  "/index.html",
+  "/app.js",
+  "/style.css",
+  "/manifest.json"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
-    )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
   self.skipWaiting();
 });
@@ -22,7 +17,11 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();
@@ -32,23 +31,25 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Always pass API calls straight to the network
-  if (url.pathname.startsWith("/api/") || request.method !== "GET") {
+  if (request.method !== "GET" || url.origin !== self.location.origin) {
     return;
   }
 
-  // Same-origin static assets: network-first with cache fallback
-  if (url.origin === self.location.origin) {
+  // Never cache API routes or Advocate Chamber assets
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/chamber" ||
+    url.pathname.startsWith("/chamber/") ||
+    url.pathname === "/chamber.html" ||
+    url.pathname === "/chamber.js"
+  ) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request))
+      fetch(request, { cache: "no-store" })
     );
+    return;
   }
+
+  event.respondWith(
+    caches.match(request).then((cached) => cached || fetch(request))
+  );
 });

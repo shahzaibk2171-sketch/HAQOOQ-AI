@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>HaqooqAI — Advocate Chamber OS</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="chamber-ui">
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="/chamber" class="brand">
+        <img src="./logo.png" alt="HaqooqAI" class="brand-logo" onerror="this.style.display='none';" />
+        <div>
+          <div class="brand-title">Haqooq<span>Chamber OS</span> <span class="brand-tag">TENANT RBAC</span></div>
+          <p class="brand-sub">Multi-Tenant Docket • Limitation Radar • Retainer Ledger • Tasks</p>
+        </div>
+      </a>
+
+      <div class="nav-actions">
+        <a href="/" class="btn btn-gold-outline">Citizen Surface (/)</a>
+        <div id="chamberSessionBar" class="hidden" style="display:flex;align-items:center;gap:8px;">
+          <span id="chamberUserBadge" class="gold-badge"></span>
+          <button type="button" class="btn btn-secondary" onclick="chamberLogout()">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content" style="padding:26px 0 44px;">
+    <!-- Tenant-Scoped RBAC Sign-In Gate -->
+    <section id="chamberLoginSection" class="container" style="max-width:480px;">
+      <div class="bento-card border-left-navy">
+        <span class="gold-badge">Multi-Tenant Chamber Authentication</span>
+        <h1 style="margin:10px 0 6px;font-size:1.35rem;color:var(--navy);">Sign In to Chamber OS</h1>
+        <p style="margin:0 0 16px;font-size:13px;color:var(--text-muted);">
+          Sessions are strictly isolated by <code class="mono-code">chamberId</code>. Only consented citizen briefs assigned to your chamber are accessible.
+        </p>
+
+        <div id="chamberLoginError" class="alert-box hidden" style="margin:0 0 12px;"></div>
+
+        <form onsubmit="handleChamberLogin(event)" style="display:grid;gap:12px;">
+          <div class="form-field">
+            <label for="chamberIdInput">Chamber ID (Tenant)</label>
+            <input id="chamberIdInput" type="text" required value="chamber-default" placeholder="e.g. chamber-default or chm-hyd-01" />
+          </div>
+          <div class="form-field">
+            <label for="chamberEmail">Advocate / Clerk Email</label>
+            <input id="chamberEmail" type="email" required placeholder="advocate@chamber.pk" />
+          </div>
+          <div class="form-field">
+            <label for="chamberPasscode">Chamber Access Key / Password</label>
+            <input id="chamberPasscode" type="password" required placeholder="Configured CHAMBER_ACCESS_KEY or user password" />
+          </div>
+          <div class="form-field">
+            <label for="chamberRoleSelect">Role (used with shared CHAMBER_ACCESS_KEY)</label>
+            <select id="chamberRoleSelect" class="select-input">
+              <option value="senior_advocate">Senior Advocate (Full Verification, Export, Fee &amp; Void)</option>
+              <option value="associate_advocate">Associate Advocate (Verification, Export, Fee &amp; Void)</option>
+              <option value="chamber_clerk">Chamber Clerk (Tasks, Hearing Updates, Expenses &amp; Drafts)</option>
+            </select>
+          </div>
+          <button type="submit" id="chamberLoginBtn" class="btn btn-navy btn-lg full-width">Authenticate Chamber Session</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dense B2B Chamber Workspace -->
+    <section id="chamberWorkspace" class="container hidden" style="display:grid;gap:18px;">
+      <!-- Top Chamber Navigation Tabs & Backup Export -->
+      <div class="bento-card border-left-gold">
+        <div class="summary-top">
+          <div>
+            <span id="activeTenantTag" class="gold-badge">Chamber Tenant</span>
+            <h2 style="margin:6px 0 2px;font-size:1.25rem;color:var(--navy);">Advocate Chamber OS</h2>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">Strictly tenant-isolated consented docket, limitation alerts, fee ledgers, and team tasks.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="tabDocketBtn" class="filter-pill active" onclick="switchChamberView('docket')">Docket</button>
+            <button type="button" id="tabLimitationBtn" class="filter-pill" onclick="switchChamberView('limitation')">Limitation Radar</button>
+            <button type="button" id="tabBillingOverviewBtn" class="filter-pill" onclick="switchChamberView('billing')">Billing Summary</button>
+            <button type="button" id="tabTasksBtn" class="filter-pill" onclick="switchChamberView('tasks')">Team Tasks</button>
+            <button type="button" id="exportJsonBtn" class="btn btn-navy" onclick="exportChamberBackup('json')">Export Chamber Backup (JSON)</button>
+            <button type="button" id="exportCsvBtn" class="btn btn-secondary" onclick="exportChamberBackup('csv')">Export CSV</button>
+            <button type="button" class="btn btn-emerald" onclick="loadChamberDocket()">Refresh</button>
+          </div>
+        </div>
+
+        <div id="radarCounters" class="radar-counters" style="margin-top:12px;"></div>
+        <div id="billingKpiBar" class="radar-counters" style="margin-top:8px;"></div>
+      </div>
+
+      <div id="chamberAlert" class="alert-box hidden" style="margin:0;"></div>
+
+      <!-- VIEW 1: Consented Docket -->
+      <div id="chamberViewDocket" style="display:grid;gap:14px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="docketStatusFilter" class="select-input" style="width:180px;" onchange="loadChamberDocket()">
+            <option value="">All Hearing States</option>
+            <option value="pending_intake">Pending Intake</option>
+            <option value="upcoming">Upcoming Hearing</option>
+            <option value="adjourned">Adjourned</option>
+            <option value="order_passed">Order Passed</option>
+          </select>
+          <select id="docketAreaFilter" class="select-input" style="width:195px;" onchange="loadChamberDocket()">
+            <option value="">All Practice Areas</option>
+            <option value="criminal_homicide">Criminal / Homicide</option>
+            <option value="land_encroachment">Land Encroachment</option>
+            <option value="civil">Civil</option>
+            <option value="family">Family</option>
+            <option value="cyber_peca">Cyber / PECA 2016</option>
+            <option value="consumer_labour">Consumer / Labour</option>
+          </select>
+        </div>
+
+        <div class="chamber-grid">
+          <div class="bento-card" style="padding:14px;max-height:780px;overflow-y:auto;">
+            <h3 style="margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);">Consented Briefs</h3>
+            <div id="docketList" style="display:grid;gap:10px;"></div>
+          </div>
+
+          <div id="caseInspector" class="bento-card">
+            <p style="color:var(--text-muted);font-size:13.5px;">Select a consented case from the docket.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: Limitation Radar -->
+      <div id="chamberViewLimitation" class="bento-card border-left-gold hidden">
+        <div class="summary-top" style="margin-bottom:12px;">
+          <div>
+            <span class="gold-badge">Sorted by Urgency (CRITICAL &le; 3d • UPCOMING &le; 14d)</span>
+            <h3 style="margin:6px 0 2px;color:var(--navy);">Limitation &amp; Hearing Expiry Radar</h3>
+            <p style="margin:0;font-size:12px;color:var(--text-muted);">Indicative alerts only — verify all dates against the Bare Act and Court Cause List.</p>
+          </div>
+        </div>
+        <div id="limitationRadarTable" style="display:grid;gap:10px;"></div>
+      </div>
+
+      <!-- VIEW 3: Billing Summary -->
+      <div id="chamberViewBilling" class="bento-card border-left-emerald hidden">
+        <div class="summary-top" style="margin-bottom:12px;">
+          <div>
+            <span class="emerald-badge">Tenant-Isolated Chamber Financial Ledger</span>
+            <h3 style="margin:6px 0 2px;color:var(--navy);">Receivables, Collections &amp; Overdue Summary</h3>
+          </div>
+        </div>
+        <div id="billingSummaryTable" style="display:grid;gap:10px;"></div>
+      </div>
+
+      <!-- VIEW 4: Team Task Queue -->
+      <div id="chamberViewTasks" class="bento-card border-left-navy hidden">
+        <div class="summary-top" style="margin-bottom:12px;">
+          <div>
+            <span class="navy-code-badge">Internal Chamber Operations</span>
+            <h3 style="margin:6px 0 2px;color:var(--navy);">Team Task Queue</h3>
+            <p style="margin:0;font-size:12px;color:var(--text-muted);">Assign and track replies, certified copies, statute verification, and notices inside your chamber.</p>
+          </div>
+          <select id="taskStatusFilter" class="select-input" style="width:160px;" onchange="loadChamberTasks()">
+            <option value="">All Statuses</option>
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+
+        <form onsubmit="createChamberTask(event)" class="applicant-form" style="margin-bottom:14px;">
+          <div class="form-field"><label for="tskTitle">Task Title</label><input id="tskTitle" type="text" required placeholder="e.g. Collect certified copy of FIR" /></div>
+          <div class="form-field">
+            <label for="tskCaseId">Linked Case (Optional)</label>
+            <select id="tskCaseId" class="select-input"><option value="">General Chamber Task</option></select>
+          </div>
+          <div class="form-field">
+            <label for="tskCategory">Category</label>
+            <select id="tskCategory" class="select-input">
+              <option value="draft_reply">Draft Reply / Petition</option>
+              <option value="collect_certified_copy">Collect Certified Copy</option>
+              <option value="verify_statute">Verify Statute Section</option>
+              <option value="serve_notice">Serve Legal Notice</option>
+              <option value="file_petition">File in Court</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="tskAssigneeRole">Assign Role</label>
+            <select id="tskAssigneeRole" class="select-input">
+              <option value="chamber_clerk">Chamber Clerk</option>
+              <option value="associate_advocate">Associate Advocate</option>
+              <option value="senior_advocate">Senior Advocate</option>
+            </select>
+          </div>
+          <div class="form-field"><label for="tskDueDate">Due Date</label><input id="tskDueDate" type="date" /></div>
+          <div class="form-field" style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-navy full-width">Add Task</button>
+          </div>
+        </form>
+
+        <div id="chamberTasksList" style="display:grid;gap:8px;"></div>
+      </div>
+
+      <!-- Advocate Availability Roster Registration -->
+      <div class="bento-card border-left-emerald">
+        <h3 style="margin:0 0 6px;font-size:1rem;color:var(--navy);">Chamber Advocate Availability Profile (Zero Paid Ranking Directory)</h3>
+        <form onsubmit="saveAdvocateProfile(event)" class="applicant-form" style="margin-bottom:0;">
+          <div class="form-field"><label for="advNameInput">Advocate / Chamber Name</label><input id="advNameInput" type="text" required placeholder="Adv. Name / High Court Bar" /></div>
+          <div class="form-field"><label for="advBarIdInput">Bar Council License ID</label><input id="advBarIdInput" type="text" required placeholder="e.g. SBC-HYD-4412" /></div>
+          <div class="form-field"><label for="advProvinceInput">Province</label><input id="advProvinceInput" type="text" required value="Sindh" /></div>
+          <div class="form-field"><label for="advDistrictsInput">Districts</label><input id="advDistrictsInput" type="text" required value="Hyderabad, Latifabad" /></div>
+          <div class="form-field"><label for="advAddressInput">Chamber Address</label><input id="advAddressInput" type="text" required placeholder="Room #, District Courts" /></div>
+          <div class="form-field" style="display:flex;align-items:flex-end;gap:10px;">
+            <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;">
+              <input id="advAvailableCheck" type="checkbox" checked style="width:auto;" /> Available
+            </label>
+            <button type="submit" class="btn btn-navy">Save Profile</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="./chamber.js"></script>
+</body>
+</html>

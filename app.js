@@ -247,28 +247,39 @@ function setLanguage(lang) {
   document.getElementById("langUrBtn")?.classList.toggle("active", currentLang === "roman_urdu");
 
   const isUr = currentLang === "roman_urdu";
-  document.getElementById("heroTitle").textContent = isUr
+  const heroTitleEl = document.getElementById("heroTitle");
+  if (heroTitleEl) heroTitleEl.textContent = isUr
     ? "Apna Masla Samjhein aur Tayyar Darkhwast Hasil Karein"
     : "Simple Legal Help & Ready Complaint in One Step";
-  document.getElementById("heroSubtitle").textContent = isUr
+
+  const heroSubEl = document.getElementById("heroSubtitle");
+  if (heroSubEl) heroSubEl.textContent = isUr
     ? "Aam Roman Urdu ya English mein batayein ke kya hua. Hum asaan alfaz mein qanoon samjhayenge aur aap ki Complaint PDF aur Gmail draft khud tayyar kar denge."
     : "Tell us what happened in everyday English or Roman Urdu. Get a clear explanation, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.";
-  document.getElementById("narrativeLabel").innerHTML = isUr
+
+  const narrativeLblEl = document.getElementById("narrativeLabel");
+  if (narrativeLblEl) narrativeLblEl.innerHTML = isUr
     ? `Apne alfaz mein batayein ke kya hua <span class="req">*</span>`
     : `Tell us what happened in plain words <span class="req">*</span>`;
-  document.getElementById("analyzeBtnText").textContent = isUr
+
+  const analyzeBtnTextEl = document.getElementById("analyzeBtnText");
+  if (analyzeBtnTextEl) analyzeBtnTextEl.textContent = isUr
     ? "Masla Samjhein aur PDF Tayyar Karein"
     : "Explain My Situation & Prepare PDF";
 
-  document.getElementById("lblNextSummary").textContent = isUr ? "Aagay Kya Karna Hai (Asaan Alfaz Mein)" : "What To Do Next (Plain Summary)";
-  document.getElementById("lblBailStatus").textContent = isUr ? "Zamanat (Bail Status)" : "Bail Status";
-  document.getElementById("lblRelevantOffice").textContent = isUr ? "Mutalliqa Daftar / Adalat" : "Relevant Office / Court";
-  document.getElementById("lblPenaltyRelief").textContent = isUr ? "Mumkina Saza / Jurmana / Madad" : "Expected Penalty / Punishment / Relief";
-  document.getElementById("lblLawsTitle").textContent = isUr ? "Laagu Hone Wale Qawaneen aur Dafaat" : "Applicable Law & Sections";
-  document.getElementById("lblCallNowTitle").textContent = isUr ? "Abhi Madad Ke Liye Call Karein" : "Call Now for Immediate Help";
-  document.getElementById("lblPdfTitle").textContent = isUr ? "Aap Ki Tayyar Complaint PDF" : "Your Ready Complaint PDF";
-  document.getElementById("lblGmailTitle").textContent = isUr ? "Gmail Mein Kholein ya Copy Karein" : "Open in Gmail or Copy";
-  document.getElementById("lblChecklistTitle").textContent = isUr ? "Aagay Ke Marhala-war Qadam" : "Step-by-Step Next Actions";
+  const setIfExists = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setIfExists("lblNextSummary", isUr ? "Aagay Kya Karna Hai (Asaan Alfaz Mein)" : "What To Do Next (Plain Summary)");
+  setIfExists("lblBailStatus", isUr ? "Zamanat (Bail Status)" : "Bail Status");
+  setIfExists("lblRelevantOffice", isUr ? "Mutalliqa Daftar / Adalat" : "Relevant Office / Court");
+  setIfExists("lblPenaltyRelief", isUr ? "Mumkina Saza / Jurmana / Madad" : "Expected Penalty / Punishment / Relief");
+  setIfExists("lblLawsTitle", isUr ? "Laagu Hone Wale Qawaneen aur Dafaat" : "Applicable Law & Sections");
+  setIfExists("lblCallNowTitle", isUr ? "Abhi Madad Ke Liye Call Karein" : "Call Now for Immediate Help");
+  setIfExists("lblPdfTitle", isUr ? "Aap Ki Tayyar Complaint PDF" : "Your Ready Complaint PDF");
+  setIfExists("lblGmailTitle", isUr ? "Gmail Mein Kholein ya Copy Karein" : "Open in Gmail or Copy");
+  setIfExists("lblChecklistTitle", isUr ? "Aagay Ke Marhala-war Qadam" : "Step-by-Step Next Actions");
 
   renderScenarioChips();
 }
@@ -931,7 +942,8 @@ async function uploadSelectedToVault() {
     }
   }
   localPreviewFiles = [];
-  document.getElementById("vaultFileUploadInput").value = "";
+  const vaultInputEl = document.getElementById("vaultFileUploadInput");
+if (vaultInputEl) vaultInputEl.value = "";
   renderLocalHashPreviews();
   renderSealedEvidenceList();
 }

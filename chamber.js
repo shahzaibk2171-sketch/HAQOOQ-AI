@@ -321,7 +321,7 @@ function triggerPrimaryCta() {
   if (m === "docket") return openAddCaseModal();
   if (m === "hearings") return document.getElementById("hearingFormAnchor")?.scrollIntoView({ behavior: "smooth" });
   if (m === "limitation") return navigateModule("docket");
-  if (m === "conflicts") return document.getElementById("cgRunCheckBtn")?.click();
+  if (m === "conflicts") return runConflictCheck(STATE.selectedCaseId, "check");
   if (m === "evidence") return document.getElementById("evUploadInput")?.click();
   if (m === "billing") return exportChamberBackup("csv");
   if (m === "tasks") return document.getElementById("tskTitle")?.focus();
@@ -860,26 +860,46 @@ function renderConflictsModule(vp) {
               <strong>Conflict Gate Result</strong>
               <span class="${cg?.status === "CLEAR" || cg?.status === "OVERRIDDEN" ? "badge badge-emerald" : cg?.status ? "badge badge-gold" : "badge badge-slate"}">${esc(cg?.status || "NOT CHECKED")}</span>
             </div>
-            ${cg?.reason ? `<div style="font-size:12.5px;">${esc(cg.reason)}</div>` : ""}
+            <div id="conflictReasonText" style="font-size:12.5px;color:var(--ink-muted);">${cg?.reason ? esc(cg.reason) : "Screen opposing party names and CNIC digests against existing chamber clients."}</div>
           </div>
 
-          <div class="form-grid">
-            <div class="field"><label for="cgPartyName">Client / Party Name</label><input id="cgPartyName" type="text" placeholder="Prospective client" ${isClerk ? "disabled" : ""} /></div>
-            <div class="field"><label for="cgPartyCnic">Client CNIC (HMAC-hashed)</label><input id="cgPartyCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} /></div>
-            <div class="field"><label for="cgOppName">Opposing Party Name</label><input id="cgOppName" type="text" placeholder="Opposing party" ${isClerk ? "disabled" : ""} /></div>
-            <div class="field"><label for="cgOppCnic">Opposing CNIC (HMAC-hashed)</label><input id="cgOppCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} /></div>
-          </div>
-          <div class="field">
-            <label for="cgOverrideJust">Override Justification (Required if POTENTIAL_CONFLICT / OVERRIDE_REQUIRED)</label>
-            <textarea id="cgOverrideJust" rows="2" ${isClerk ? "disabled" : ""}>${esc(cg?.overrideJustification || "")}</textarea>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="cgRunCheckBtn" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'check')">Run Conflict Check</button>
-            <button type="button" class="btn btn-emerald" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'accept')">Accept Brief into Docket</button>
-          </div>
+          <div id="conflictInlineAlert" class="banner banner-warn hidden" style="margin-bottom:8px;"></div>
+
+          <form id="conflictGateForm" onsubmit="event.preventDefault(); runConflictCheck('${esc(c.caseId)}', 'check');" class="form-stack">
+            <div class="form-grid">
+              <div class="field">
+                <label for="cgPartyName">Client / Party Name</label>
+                <input id="cgPartyName" type="text" value="${esc(cg?.partyNameNorm || "")}" placeholder="e.g. Muhammad Ahmed" ${isClerk ? "disabled" : ""} />
+              </div>
+              <div class="field">
+                <label for="cgPartyCnic">Client CNIC (HMAC-hashed)</label>
+                <input id="cgPartyCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} />
+              </div>
+              <div class="field">
+                <label for="cgOppName">Opposing Party Name</label>
+                <input id="cgOppName" type="text" value="${esc(cg?.opposingNameNorm || "")}" placeholder="e.g. Tariq Khan / ABC Corp" ${isClerk ? "disabled" : ""} />
+              </div>
+              <div class="field">
+                <label for="cgOppCnic">Opposing CNIC (HMAC-hashed)</label>
+                <input id="cgOppCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} />
+              </div>
+            </div>
+            <div class="field">
+              <label for="cgOverrideJust">Override Justification (Required if POTENTIAL_CONFLICT / OVERRIDE_REQUIRED — min 15 chars)</label>
+              <textarea id="cgOverrideJust" rows="2" ${isClerk ? "disabled" : ""} placeholder="Enter advocate clearance justification...">${esc(cg?.overrideJustification || "")}</textarea>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="cgRunCheckBtn" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'check')">
+                Run Conflict Check
+              </button>
+              <button type="button" id="cgAcceptBriefBtn" class="btn btn-emerald" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'accept')">
+                Accept Brief into Docket
+              </button>
+            </div>
+          </form>
         </div>
       </div>
-
+       
       <div class="panel">
         <div class="panel-head"><h3 class="panel-title">Immutable Chamber Audit Log (${logs.length})</h3></div>
         <div class="panel-body">

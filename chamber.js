@@ -1486,25 +1486,102 @@ async function pushPrecedentToCase(caseId) {
   }
 }
 
-async function runConflictCheck(caseId, action) {
+async function runConflictCheck(caseId, action = "check") {
+  const targetCaseId = caseId || STATE.selectedCaseId || getSelectedCase()?.caseId;
+  const inlineAlert = document.getElementById("conflictInlineAlert");
+  if (inlineAlert) inlineAlert.classList.add("hidden");
+  hideBanner();
+
+  if (!targetCaseId) {
+    showBanner("No case selected. Please choose a case to screen for conflicts.", "warn");
+    return;
+  }
+
+  const partyName = document.getElementById("cgPartyName")?.value.trim() || "";
+  const partyCnic = document.getElementById("cgPartyCnic")?.value.trim() || "";
+  const opposingPartyName = document.getElementById("cgOppName")?.value.trim() || "";
+  const opposingPartyCnic = document.getElementById("cgOppCnic")?.value.trim() || "";
+  const overrideJustification = document.getElementById("cgOverrideJust")?.value.trim() || "";
+
+  if (!partyName && !opposingPartyName && !partyCnic && !opposingPartyCnic) {
+    const msg = "Please enter at least a Client / Party Name or Opposing Party Name to run conflict screening.";
+    if (inlineAlert) {
+      inlineAlert.className = "banner banner-warn";
+      inlineAlert.textContent = msg;
+      inlineAlert.classList.remove("hidden");
+    }
+    showBanner(msg, "warn");
+    document.getElementById("cgPartyName")?.focus();
+    return;
+  }
+
+  const checkBtn = document.getElementById("cgRunCheckBtn");
+  const acceptBtn = document.getElementById("cgAcceptBriefBtn");
+  if (checkBtn) checkBtn.disabled = true;
+  if (acceptBtn) acceptBtn.disabled = true;
+
   try {
-    const data = await apiJson("/api/conflicts", {
+    const resp = await fetch("/api/conflicts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        caseId,
+        caseId: targetCaseId,
         action,
-        partyName: document.getElementById("cgPartyName").value,
-        partyCnic: document.getElementById("cgPartyCnic").value,
-        opposingPartyName: document.getElementById("cgOppName").value,
-        opposingPartyCnic: document.getElementById("cgOppCnic").value,
-        overrideJustification: document.getElementById("cgOverrideJust").value
+        partyName,
+        partyCnic,
+        opposingPartyName,
+        opposingPartyCnic,
+        overrideJustification
       })
     });
-    showBanner(`Conflict Gate: ${data.conflict.status} — ${data.conflict.reason}`, data.conflict.status === "CLEAR" || data.conflict.status === "OVERRIDDEN" ? "success" : "warn");
+
+    if (resp.status === 401) {
+      showLoginGate();
+      return;
+    }
+
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      const errDetail = data?.error || (data?.conflict?.reason ? `${data.conflict.status}: ${data.conflict.reason}` : `Conflict check failed (HTTP ${resp.status})`);
+      if (inlineAlert) {
+        inlineAlert.className = "banner banner-error";
+        inlineAlert.textContent = errDetail;
+        inlineAlert.classList.remove("hidden");
+      }
+      showBanner(errDetail, "error");
+      if (resp.status === 409) {
+        document.getElementById("cgOverrideJust")?.focus();
+      }
+      return;
+    }
+
+    const status = data.conflict?.status || "CHECKED";
+    const reason = data.conflict?.reason || "";
+    const isSuccess = status === "CLEAR" || status === "OVERRIDDEN";
+    const statusMsg = action === "accept"
+      ? `Brief successfully accepted into active docket! Conflict Gate: ${status}. ${reason}`
+      : `Conflict Gate: ${status} — ${reason}`;
+
+    if (inlineAlert) {
+      inlineAlert.className = isSuccess ? "banner banner-success" : "banner banner-warn";
+      inlineAlert.textContent = statusMsg;
+      inlineAlert.classList.remove("hidden");
+    }
+    showBanner(statusMsg, isSuccess ? "success" : "warn");
+
     await syncAndCheckHealth();
   } catch (err) {
-    if (!err.isAuth) showBanner(err.message, "warn");
+    const msg = err?.message || "Failed to communicate with /api/conflicts.";
+    if (inlineAlert) {
+      inlineAlert.className = "banner banner-error";
+      inlineAlert.textContent = msg;
+      inlineAlert.classList.remove("hidden");
+    }
+    showBanner(msg, "error");
+  } finally {
+    if (checkBtn) checkBtn.disabled = false;
+    if (acceptBtn) acceptBtn.disabled = false;
   }
 }
 

@@ -79,10 +79,16 @@ class FileSystemCaseAdapter {
   }
 
   async listConsentedCases(filters = {}) {
-    const records = this.readJsonArraySync(this.filePath).filter((c) => c.consentGiven === true);
+    const records = this.readJsonArraySync(this.filePath).filter((c) => {
+      if (!c) return false;
+      if (!c.chamberId) return false;
+      if (c.source === "citizen" && c.consentGiven !== true) return false;
+      if (c.source !== "chamber" && c.consentGiven !== true) return false;
+      return true;
+    });
     return records
       .filter((c) => {
-        if (filters.chamberId && (c.chamberId || defaultChamberId()) !== filters.chamberId) return false;
+        if (filters.chamberId && c.chamberId !== filters.chamberId) return false;
         if (filters.status && c.hearingRadar?.status !== filters.status) return false;
         if (filters.practiceArea && c.practiceArea !== filters.practiceArea) return false;
         return true;
@@ -94,7 +100,9 @@ class FileSystemCaseAdapter {
     const idStr = String(advocateId || "").trim();
     if (!idStr) return [];
     return this.readJsonArraySync(this.filePath).filter((c) => {
-      if (chamberId && (c.chamberId || defaultChamberId()) !== chamberId) return false;
+      if (!c) return false;
+      if (chamberId && (!c.chamberId || c.chamberId !== chamberId)) return false;
+      if (c.source === "citizen" && c.consentGiven !== true) return false;
       return (
         c.assignedAdvocateId === idStr ||
         c.conflictGate?.advocateId === idStr ||
@@ -312,14 +320,28 @@ class SupabasePostgresAdapter {
   }
 
   async listConsentedCases(filters = {}) {
-    const params = ["consent_given=eq.true", "select=payload", "order=updated_at.desc", "limit=200"];
+    const params = [
+      "consent_given=eq.true",
+      "chamber_id=not.is.null",
+      "select=payload",
+      "order=updated_at.desc",
+      "limit=200"
+    ];
     if (filters.chamberId) params.push(`chamber_id=eq.${encodeURIComponent(filters.chamberId)}`);
     if (filters.status) params.push(`hearing_status=eq.${encodeURIComponent(filters.status)}`);
     if (filters.practiceArea) params.push(`practice_area=eq.${encodeURIComponent(filters.practiceArea)}`);
     const resp = await fetch(`${this.baseUrl}/rest/v1/haqooq_cases?${params.join("&")}`, { headers: this.headers() });
     if (!resp.ok) throw new Error(`Supabase listConsentedCases failed (${resp.status})`);
     const rows = await resp.json();
-    return (rows || []).map((r) => r.payload).filter(Boolean);
+    return (rows || [])
+      .map((r) => r.payload)
+      .filter((c) => {
+        if (!c || !c.chamberId) return false;
+        if (filters.chamberId && c.chamberId !== filters.chamberId) return false;
+        if (c.source === "citizen" && c.consentGiven !== true) return false;
+        if (c.source !== "chamber" && c.consentGiven !== true) return false;
+        return true;
+      });
   }
 
   async listCasesByAdvocate(advocateId, chamberId = null) {

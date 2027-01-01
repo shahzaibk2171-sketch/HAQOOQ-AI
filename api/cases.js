@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
         chamberId: session.chamberId,
         status: q.status || "",
         practiceArea: q.practiceArea || ""
-      })).filter((c) => c && c.consentGiven === true);
+      c.source === "chamber"
 
       const evaluated = rawCases.map((c) => evaluateCaseLimitation(c));
       const sortedRadar = sortCasesByLimitationRadar(evaluated);

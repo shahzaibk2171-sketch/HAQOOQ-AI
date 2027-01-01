@@ -1,12 +1,14 @@
 // ============================================================================
-// HAQOOQ-AI Citizen Workspace Controller (Step 1 Complaint/Email -> Step 2 Readiness)
+// HAQOOQ-AI Citizen Experience Controller (Hyderabad / Sindh & All Pakistan)
 // ============================================================================
+const SAVED_CASES_STORAGE_KEY = "haqooq_citizen_saved_cases_v1";
+
 let currentLang = "en";
 let currentCase = null;
-let timelineEntries = [];
+let currentAnalysis = null;
 let localPreviewFiles = [];
 let sealedEvidenceList = [];
-let latestRawDraft = "";
+let savedHistory = [];
 let deferredInstallPrompt = null;
 let activeHelplineCat = "all";
 
@@ -22,60 +24,57 @@ const ALLOWED_VAULT_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
 
 const READINESS_CHECKLISTS = {
   criminal_homicide: [
-    "Copy of Medico-Legal Certificate (MLC) / Hospital Emergency Slip",
-    "Emergency 15 / 1122 call log timestamp & incident location details",
-    "Witness names/statements & preserved CCTV or mobile media (hashed locally)",
-    "Written complaint copy submitted to SHO (for u/s 22-A CrPC if FIR refused)"
+    "Hospital Medico-Legal Certificate (MLC) or emergency slip (if injured)",
+    "15 / 1122 call log time & names of witnesses",
+    "Copy of written application submitted to your area Police Station (SHO)"
   ],
   land_encroachment: [
-    "Certified copy of Registered Sale Deed / Registry & Mutation (Intiqal)",
-    "Recent Fard / Revenue Record (Deh Form VII / Jamabandi) & Aks-e-Shajra",
-    "Photographic evidence of boundary wall / illegal dispossession with dates",
-    "Prior written notice / police complaint copy for Illegal Dispossession Act 2005"
+    "Copy of your Sale Deed / Registry, Mutation (Intiqal), or Fard",
+    "Photos showing the plot, boundary, or encroachment with dates",
+    "Copy of any prior written notice or police complaint"
   ],
   civil: [
-    "Original Dishonoured Cheque & Bank Return Memo (if cheque dispute)",
-    "Executed written agreement, invoices, receipts, or promissory note",
-    "Copy of 15-day Legal Notice & courier/postal dispatch receipt",
-    "Applicant CNIC copy"
+    "Original dishonoured cheque and bank return slip (if cheque issue)",
+    "Copy of agreement, invoice, or payment receipts",
+    "Your CNIC copy and any WhatsApp/SMS payment messages"
   ],
   family: [
-    "Copy of Nikahnama (Marriage Certificate) & CNIC",
-    "Children's NADRA B-Forms / Birth Certificates (for maintenance/custody)",
-    "Evidence of monthly income / expenses or prior mediation efforts"
+    "Copy of Nikahnama and your CNIC",
+    "Children's B-Form / Birth Certificates (for maintenance)",
+    "School fee or monthly expense receipts"
   ],
   cyber_peca: [
-    "Unedited screenshots showing URL, profile ID, timestamps & messages",
-    "Bank / JazzCash / Easypaisa Transaction ID (TID) & call/SMS logs",
-    "PTA/Bank dispute reference number & written FIA NR3C/NCCIA complaint"
+    "Clear screenshots showing caller number, profile link, messages, and dates",
+    "JazzCash / Easypaisa / Bank Transaction ID (TID)",
+    "Reference number from your bank or 1991 FIA helpline call"
   ],
   consumer_labour: [
-    "Purchase invoice, warranty card, or employment appointment letter / payslips",
-    "Written 15-day Consumer / Labour Grievance Notice & delivery proof",
-    "Correspondence refusing repair, refund, or earned salary"
+    "Rent agreement & rent receipts, OR job letter & unpaid salary months",
+    "Purchase bill / warranty card / HESCO or Sui Gas bill copy",
+    "Any written notice, WhatsApp message, or complaint number"
   ]
 };
 
 const HELPLINES_DIRECTORY = [
-  { number: "15", category: "police", categoryLabel: "Police & Rescue", title: "Police Madadgar", desc: "Immediate police dispatch for homicide, acute threats, theft, and FIR escalation.", hours: "24/7", jurisdiction: "Nationwide" },
-  { number: "1122", category: "police", categoryLabel: "Police & Rescue", title: "Rescue 1122 Emergency", desc: "Ambulance, fire, trauma, and medico-legal emergency response.", hours: "24/7", jurisdiction: "Provincial / Nationwide" },
-  { number: "911", category: "police", categoryLabel: "Police & Rescue", title: "PEHEL-911 National Emergency", desc: "Unified national emergency routing across police, rescue, and disaster agencies.", hours: "24/7", jurisdiction: "All Pakistan" },
-  { number: "130", category: "police", categoryLabel: "Police & Rescue", title: "Motorway Police (NHMP)", desc: "Highway crime, accidents, and emergency safety assistance.", hours: "24/7", jurisdiction: "Highways & Motorways" },
-  { number: "1991", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA / NCCIA Cyber Crime Wing", desc: "PECA 2016 cybercrime, online fraud, blackmail, and identity theft.", hours: "24/7", jurisdiction: "All Pakistan" },
-  { number: "051-9106384", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA Cyber Crime HQ (NR3C)", desc: "Central FIA / NCCIA inquiry and complaint follow-up desk.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Islamabad HQ / Nationwide" },
-  { number: "0800-55055", category: "cyber", categoryLabel: "Cyber & Fraud", title: "Banking & Telecom Scam Helpline", desc: "Fraudulent SIM blocking and scam call escalation for OTP/banking fraud.", hours: "9 AM–9 PM (7 Days)", jurisdiction: "Nationwide" },
-  { number: "021-111-727-273", category: "cyber", categoryLabel: "Cyber & Fraud", title: "SBP Banking Consumer Desk", desc: "State Bank of Pakistan desk for unauthorized transfers and bank disputes.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide" },
-  { number: "1099", category: "rights", categoryLabel: "Women, Child & Rights", title: "Ministry of Human Rights Legal Aid", desc: "Free legal advice, rights violation reporting, and citizen referrals.", hours: "24/7 Hotline", jurisdiction: "Nationwide" },
-  { number: "1094", category: "rights", categoryLabel: "Women, Child & Rights", title: "Sindh Women & Legal Aid Helpline", desc: "Domestic violence protection and free legal aid across Sindh.", hours: "24/7", jurisdiction: "Sindh" },
-  { number: "1043", category: "rights", categoryLabel: "Women, Child & Rights", title: "Punjab Women Protection (PCSW)", desc: "Protection against domestic violence and workplace harassment.", hours: "24/7", jurisdiction: "Punjab" },
-  { number: "1121", category: "rights", categoryLabel: "Women, Child & Rights", title: "Zainab Alert Child Protection", desc: "Missing, abducted, or abused child emergency reporting.", hours: "24/7", jurisdiction: "Nationwide" },
-  { number: "1098", category: "rights", categoryLabel: "Women, Child & Rights", title: "Madadgaar National Helpline", desc: "Emergency support for women and children in distress.", hours: "24/7", jurisdiction: "Nationwide" },
-  { number: "1055", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Wafaqi Mohtasib", desc: "Complaints against federal departments (NADRA, WAPDA, SNGPL, Passport).", hours: "Mon–Fri", jurisdiction: "Nationwide" },
-  { number: "1020", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Provincial Ombudsman Sindh", desc: "Maladministration complaints against Sindh provincial bodies.", hours: "Mon–Fri", jurisdiction: "Sindh" },
-  { number: "0800-00100", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Anti-Corruption Helpline", desc: "Report bribery, extortion, or abuse of office.", hours: "Office Hours", jurisdiction: "Provincial / Nationwide" },
-  { number: "1056", category: "ombudsman", categoryLabel: "Ombudsman & Anti-Corruption", title: "Federal Tax Ombudsman", desc: "FBR tax maladministration and delayed refund grievances.", hours: "Mon–Fri", jurisdiction: "Nationwide" },
-  { number: "0800-00800", category: "utilities", categoryLabel: "Consumer & Utilities", title: "NEPRA Power Complaints", desc: "Electricity overbilling and DISCO / K-Electric escalation.", hours: "Office Hours", jurisdiction: "Nationwide" },
-  { number: "1199", category: "utilities", categoryLabel: "Consumer & Utilities", title: "Sui Gas Emergency Helpline", desc: "Gas leaks, pipeline hazards, and SNGPL/SSGC emergencies.", hours: "24/7", jurisdiction: "Nationwide" }
+  { number: "1099", category: "rights", categoryLabel: "Free Legal Advice", title: "Ministry of Human Rights Legal Advice", desc: "Free legal guidance, human rights help, and citizen referrals.", hours: "24/7 Hotline", jurisdiction: "Nationwide" },
+  { number: "1991", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA / NCCIA Cyber Crime Wing", desc: "Online scams, JazzCash/bank fraud, fake profiles, and online harassment.", hours: "24/7", jurisdiction: "All Pakistan" },
+  { number: "15", category: "police", categoryLabel: "Police & Rescue", title: "Police Madadgar", desc: "Emergency police help for crime, theft, threats, and FIR support.", hours: "24/7", jurisdiction: "Nationwide" },
+  { number: "1122", category: "police", categoryLabel: "Police & Rescue", title: "Rescue 1122 Emergency", desc: "Emergency ambulance, fire brigade, and rescue assistance.", hours: "24/7", jurisdiction: "Provincial / Nationwide" },
+  { number: "911", category: "police", categoryLabel: "Police & Rescue", title: "PEHEL-911 National Emergency", desc: "Unified national emergency helpline connecting police and rescue.", hours: "24/7", jurisdiction: "All Pakistan" },
+  { number: "130", category: "police", categoryLabel: "Police & Rescue", title: "Motorway Police (NHMP)", desc: "Highway travel help, accidents, and road emergencies.", hours: "24/7", jurisdiction: "Highways & Motorways" },
+  { number: "051-9106384", category: "cyber", categoryLabel: "Cyber & Fraud", title: "FIA Cyber Crime HQ", desc: "Central FIA / NCCIA inquiry and complaint follow-up desk.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide" },
+  { number: "0800-55055", category: "cyber", categoryLabel: "Cyber & Fraud", title: "Telecom & OTP Scam Blocking", desc: "Report scam calls and block fraudulent SIMs used in banking scams.", hours: "9 AM–9 PM (7 Days)", jurisdiction: "Nationwide" },
+  { number: "021-111-727-273", category: "cyber", categoryLabel: "Cyber & Fraud", title: "State Bank Consumer Help", desc: "Help for unauthorized bank transfers and unresolved bank disputes.", hours: "Mon–Fri (9 AM–5 PM)", jurisdiction: "Nationwide" },
+  { number: "1094", category: "rights", categoryLabel: "Women & Child Help", title: "Sindh Women & Legal Aid Helpline", desc: "Support and free legal help for women across Sindh.", hours: "24/7", jurisdiction: "Sindh" },
+  { number: "1043", category: "rights", categoryLabel: "Women & Child Help", title: "Punjab Women Protection", desc: "Support against domestic abuse and workplace harassment.", hours: "24/7", jurisdiction: "Punjab" },
+  { number: "1121", category: "rights", categoryLabel: "Women & Child Help", title: "Zainab Alert Child Protection", desc: "Immediate help for missing or at-risk children.", hours: "24/7", jurisdiction: "Nationwide" },
+  { number: "1098", category: "rights", categoryLabel: "Women & Child Help", title: "Madadgaar National Helpline", desc: "Support and counseling for women and children in distress.", hours: "24/7", jurisdiction: "Nationwide" },
+  { number: "1055", category: "ombudsman", categoryLabel: "Ombudsman & Grievances", title: "Wafaqi Mohtasib (Federal Ombudsman)", desc: "Free complaints against federal departments like NADRA, WAPDA, SNGPL, Passport.", hours: "Mon–Fri", jurisdiction: "Nationwide" },
+  { number: "1020", category: "ombudsman", categoryLabel: "Ombudsman & Grievances", title: "Provincial Ombudsman Sindh", desc: "Complaints against Sindh provincial government offices.", hours: "Mon–Fri", jurisdiction: "Sindh" },
+  { number: "0800-00100", category: "ombudsman", categoryLabel: "Ombudsman & Grievances", title: "Anti-Corruption Helpline", desc: "Report bribery or unfair demands by public officials.", hours: "Office Hours", jurisdiction: "Provincial / Nationwide" },
+  { number: "1056", category: "ombudsman", categoryLabel: "Ombudsman & Grievances", title: "Federal Tax Ombudsman", desc: "Complaints about FBR tax delays or unfair notices.", hours: "Mon–Fri", jurisdiction: "Nationwide" },
+  { number: "0800-00800", category: "utilities", categoryLabel: "Bills & Utilities", title: "NEPRA Electricity Complaints", desc: "Unresolved electricity overbilling and HESCO / K-Electric complaints.", hours: "Office Hours", jurisdiction: "Nationwide" },
+  { number: "1199", category: "utilities", categoryLabel: "Bills & Utilities", title: "Sui Gas Emergency", desc: "Gas leaks, pipeline hazards, and SSGC / SNGPL emergencies.", hours: "24/7", jurisdiction: "Nationwide" }
 ];
 
 const PAKISTAN_CITIES = {
@@ -112,59 +111,75 @@ const VERIFIED_DIRECTORY = [
 
 const QUICK_SCENARIOS = [
   {
-    label: "Homicide / Threat (Emergency)",
-    practiceArea: "criminal_homicide",
+    label: "Rent / Landlord",
+    practiceArea: "consumer_labour",
     province: "Sindh",
     district: "Hyderabad",
     area: "Latifabad",
-    relief: "Immediate FIR registration u/s 154 CrPC 1898, police protection for witnesses, and Medico-Legal documentation.",
-    en: "A fatal firearm attack occurred in our neighborhood and armed suspects are issuing death threats against eyewitnesses while police delay recording the FIR.",
-    roman_urdu: "Hamare ilaqay mein qatl / firing ka waqia hua hai aur mulziman gawahon ko jaan se maarne ki dhamki de rahe hain jabke police FIR mein takheer kar rahi hai."
+    opposing: "House Owner / Landlord",
+    relief: "Stop illegal eviction and restore electricity/water without Rent Controller order.",
+    en: "My landlord in Latifabad is threatening to throw my family out and cut off electricity/water without any court order even though we have paid our monthly rent.",
+    roman_urdu: "Latifabad mein mera makan malik bina kisi court order ke bijli paani band karne aur zabardasti ghar khali karwane ki dhamki de raha hai jabke hum waqt par kiraya de rahe hain."
   },
   {
-    label: "Land Encroachment + Documents",
-    practiceArea: "land_encroachment",
+    label: "Job / Salary",
+    practiceArea: "consumer_labour",
     province: "Sindh",
     district: "Hyderabad",
-    area: "Latifabad",
-    relief: "Restoration of possession u/s 9 Specific Relief Act 1877 / Illegal Dispossession Act 2005 and interim status quo order.",
-    en: "Land grabbers forcibly occupied my registered residential plot despite valid Sale Deed, Fard, and mutation records.",
-    roman_urdu: "Qabza mafia ne mere registered plot par zabardasti qabza kar liya hai jabke mere paas asal Registry aur Fard maujood hain."
+    area: "Auto Bhan Road",
+    opposing: "Employer / Company HR",
+    relief: "Immediate payment of my 3 months unpaid earned salary.",
+    en: "My employer terminated me without written notice and has not paid my last 3 months of earned salary.",
+    roman_urdu: "Meri company ne mujhe bina notice naukri se nikal diya aur meri pichlay 3 maheenay ki kamayi hui tankhwah rok li hai."
   },
   {
-    label: "Online Fraud / FIA Cyber Crime",
+    label: "Fraud / Cyber",
     practiceArea: "cyber_peca",
     province: "Sindh",
     district: "Hyderabad",
     area: "Qasimabad",
-    relief: "Inquiry and recovery action by FIA Cyber Crime Wing (NR3C) / NCCIA u/s 14 & 16 PECA 2016 and FIR u/s 420 PPC.",
-    en: "Someone impersonated my bank helpline, got my OTP, and stole Rs. 50,000 via JazzCash / online banking fraud.",
-    roman_urdu: "Kisi ne bank helpline ka numainda ban kar OTP liya aur mere JazzCash / bank account se Rs. 50,000 fraud se nikal liye."
+    opposing: "Unknown Scam Caller / Fake Account",
+    relief: "Freeze the fraud account, trace caller via FIA Cyber Crime (1991), and recover PKR 50,000.",
+    en: "Someone called pretending to be from my bank helpline, got my OTP, and transferred Rs. 50,000 from my JazzCash / bank account.",
+    roman_urdu: "Kisi ne bank helpline ka numainda ban kar call ki, OTP le kar mere JazzCash / bank account se Rs. 50,000 fraud se nikal liye."
   },
   {
-    label: "Civil / Dishonoured Cheque",
-    practiceArea: "civil",
-    province: "Sindh",
-    district: "Karachi",
-    area: "Saddar",
-    relief: "Recovery under Order XXXVII CPC 1908 and criminal action u/s 489-F PPC 1860.",
-    en: "A business debtor issued a Rs. 400,000 cheque that was dishonoured by the bank due to insufficient funds.",
-    roman_urdu: "Karobari fareeq ne Rs. 400,000 ka cheque diya jo bank se insufficient funds ki wajah se dishonour ho gaya."
-  },
-  {
-    label: "Family / Maintenance & Khula",
+    label: "Family",
     practiceArea: "family",
-    province: "ICT",
-    district: "Islamabad",
-    area: "G-11",
-    relief: "Monthly child maintenance decree and dissolution of marriage / Khula under West Pakistan Family Courts Act 1964.",
-    en: "Seeking monthly maintenance allowance for children and dissolution of marriage / Khula through the Family Court.",
-    roman_urdu: "Bachon ke kharchay (naan-nafqah) aur Khula ke liye Family Court mein darkhwast dair karni hai."
+    province: "Sindh",
+    district: "Hyderabad",
+    area: "Latifabad",
+    opposing: "Husband / Father",
+    relief: "Monthly maintenance (naan-nafqah) for children and fair resolution through Family Court.",
+    en: "Seeking monthly financial maintenance for my two school-going children and guidance on Family Court options in Sindh.",
+    roman_urdu: "Mujhe apne 2 school jaane wale bachon ke mahana kharchay (naan-nafqah) aur Family Court ke options ke baare mein madad chahiye."
+  },
+  {
+    label: "Police / FIR",
+    practiceArea: "criminal_homicide",
+    province: "Sindh",
+    district: "Hyderabad",
+    area: "Latifabad",
+    opposing: "SHO Local Police Station",
+    relief: "Register my FIR immediately and ensure family safety.",
+    en: "My motorcycle was snatched at gunpoint and the suspects are threatening us, while the local police station is delaying registering my FIR.",
+    roman_urdu: "Meri motorcycle gunpoint par cheen li gayi aur mulziman dhamki de rahe hain, jabke ilaqay ka thana meri FIR darj karne mein takheer kar raha hai."
+  },
+  {
+    label: "Consumer Bill",
+    practiceArea: "consumer_labour",
+    province: "Sindh",
+    district: "Hyderabad",
+    area: "Hirabad",
+    opposing: "Electricity / Utility / Shop",
+    relief: "Correct unfair overbilling / replace defective appliance under Sindh Consumer Protection Act 2014.",
+    en: "I received an inflated electricity detection bill / bought a defective refrigerator under warranty and the office/shop is refusing to fix it.",
+    roman_urdu: "Mujhe ghalat detection bijli ka bill bheja gaya hai / warranty mein kharab fridge dukandar theek ya wapas nahi kar raha."
   }
 ];
 
 // ============================================================================
-// Utilities, Inline Validation & PII Masking
+// Utilities, Language Toggle & Tab Switcher
 // ============================================================================
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
@@ -183,14 +198,14 @@ function maskSensitivePii(text) {
   return out;
 }
 
-function showAlert(message, type = "error", extraActionHtml = "") {
+function showAlert(message, type = "info", extraHtml = "") {
   const banner = document.getElementById("alertBanner");
   const box = document.getElementById("alertBox");
   box.className = type === "info" ? "alert-box info" : "alert-box";
   box.innerHTML = `
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
       <span>${escapeHtml(message)}</span>
-      ${extraActionHtml}
+      ${extraHtml}
     </div>
     <button type="button" onclick="hideAlert()" style="border:none;background:transparent;font-size:18px;cursor:pointer;">&times;</button>
   `;
@@ -217,10 +232,44 @@ function clearFieldError(id) {
   setFieldError(id, "");
 }
 
+function switchCitizenTab(tab) {
+  const isSaved = tab === "saved";
+  document.getElementById("tabNewSituationBtn")?.classList.toggle("active", !isSaved);
+  document.getElementById("tabSavedCasesBtn")?.classList.toggle("active", isSaved);
+  document.getElementById("citizenIntakePanel")?.classList.toggle("hidden", isSaved);
+  document.getElementById("citizenSavedPanel")?.classList.toggle("hidden", !isSaved);
+  if (isSaved) renderSavedCasesPanel();
+}
+
 function setLanguage(lang) {
   currentLang = lang === "roman_urdu" ? "roman_urdu" : "en";
   document.getElementById("langEnBtn")?.classList.toggle("active", currentLang === "en");
   document.getElementById("langUrBtn")?.classList.toggle("active", currentLang === "roman_urdu");
+
+  const isUr = currentLang === "roman_urdu";
+  document.getElementById("heroTitle").textContent = isUr
+    ? "Apna Masla Samjhein aur Tayyar Darkhwast Hasil Karein"
+    : "Simple Legal Help & Ready Complaint in One Step";
+  document.getElementById("heroSubtitle").textContent = isUr
+    ? "Aam Roman Urdu ya English mein batayein ke kya hua. Hum asaan alfaz mein qanoon samjhayenge aur aap ki Complaint PDF aur Gmail draft khud tayyar kar denge."
+    : "Tell us what happened in everyday English or Roman Urdu. Get a clear explanation, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.";
+  document.getElementById("narrativeLabel").innerHTML = isUr
+    ? `Apne alfaz mein batayein ke kya hua <span class="req">*</span>`
+    : `Tell us what happened in plain words <span class="req">*</span>`;
+  document.getElementById("analyzeBtnText").textContent = isUr
+    ? "Masla Samjhein aur PDF Tayyar Karein"
+    : "Explain My Situation & Prepare PDF";
+
+  document.getElementById("lblNextSummary").textContent = isUr ? "Aagay Kya Karna Hai (Asaan Alfaz Mein)" : "What To Do Next (Plain Summary)";
+  document.getElementById("lblBailStatus").textContent = isUr ? "Zamanat (Bail Status)" : "Bail Status";
+  document.getElementById("lblRelevantOffice").textContent = isUr ? "Mutalliqa Daftar / Adalat" : "Relevant Office / Court";
+  document.getElementById("lblPenaltyRelief").textContent = isUr ? "Mumkina Saza / Jurmana / Madad" : "Expected Penalty / Punishment / Relief";
+  document.getElementById("lblLawsTitle").textContent = isUr ? "Laagu Hone Wale Qawaneen aur Dafaat" : "Applicable Law & Sections";
+  document.getElementById("lblCallNowTitle").textContent = isUr ? "Abhi Madad Ke Liye Call Karein" : "Call Now for Immediate Help";
+  document.getElementById("lblPdfTitle").textContent = isUr ? "Aap Ki Tayyar Complaint PDF" : "Your Ready Complaint PDF";
+  document.getElementById("lblGmailTitle").textContent = isUr ? "Gmail Mein Kholein ya Copy Karein" : "Open in Gmail or Copy";
+  document.getElementById("lblChecklistTitle").textContent = isUr ? "Aagay Ke Marhala-war Qadam" : "Step-by-Step Next Actions";
+
   renderScenarioChips();
 }
 
@@ -233,9 +282,11 @@ function renderScenarioChips() {
 function selectScenario(idx) {
   const item = QUICK_SCENARIOS[idx];
   if (!item) return;
+  switchCitizenTab("intake");
   document.getElementById("intakeProvince").value = item.province;
   document.getElementById("intakeDistrict").value = item.district;
   document.getElementById("intakeArea").value = item.area;
+  document.getElementById("opposingPartyInput").value = item.opposing;
   document.getElementById("intakeReliefInput").value = item.relief;
   document.getElementById("intakePracticeArea").value = item.practiceArea;
   document.getElementById("issueInput").value = currentLang === "roman_urdu" ? item.roman_urdu : item.en;
@@ -249,90 +300,30 @@ function syncForumTagPreview() {
   const prov = document.getElementById("intakeProvince").value.trim();
   const dist = document.getElementById("intakeDistrict").value.trim() || "District";
   const area = document.getElementById("intakeArea").value.trim();
-  const cat = document.getElementById("intakePracticeArea").value;
-  const forumHint = cat === "cyber_peca"
-    ? "FIA Cyber Crime Wing / NCCIA (Informational)"
-    : cat === "family"
-    ? "Family Court (Informational)"
-    : cat === "criminal_homicide"
-    ? "Area SHO / Sessions Court (Informational)"
-    : "District / Civil Forum (Informational)";
-  const loc = [area, dist, prov].filter(Boolean).join(", ");
-  document.getElementById("liveForumTag").textContent = `Informational Draft Routing: ${loc} • ${forumHint}`;
+  document.getElementById("liveForumTag").textContent = [area, dist, prov].filter(Boolean).join(", ");
+}
+
+function updateDynamicCallNowButtons(practiceArea) {
+  const headerLink = document.getElementById("headerCallNowLink");
+  const primaryBtn = document.getElementById("primaryCallNowBtn");
+  const map = {
+    cyber_peca: { num: "1991", label: "📞 Call Now: FIA Cyber (1991)" },
+    criminal_homicide: { num: "15", label: "📞 Call Now: Police (15)" },
+    family: { num: "1094", label: "📞 Call Now: Sindh Women Aid (1094)" }
+  };
+  const chosen = map[practiceArea] || { num: "1099", label: "📞 Call Now: Free Legal Aid (1099)" };
+  if (headerLink) {
+    headerLink.href = `tel:${chosen.num}`;
+    headerLink.innerHTML = `<span>📞 Call Now (${chosen.num})</span>`;
+  }
+  if (primaryBtn) {
+    primaryBtn.href = `tel:${chosen.num}`;
+    primaryBtn.textContent = chosen.label;
+  }
 }
 
 // ============================================================================
-// Incident & Notice Timeline Builder
-// ============================================================================
-function syncTimelineWithIncident() {
-  const incDate = document.getElementById("intakeIncidentDate").value;
-  if (!incDate) return;
-  const existingIdx = timelineEntries.findIndex((t) => t.lockedIncident);
-  if (existingIdx >= 0) {
-    timelineEntries[existingIdx].date = incDate;
-  } else {
-    timelineEntries.unshift({ id: "tl-incident", date: incDate, stage: "Primary Incident", note: "Initial incident occurred.", lockedIncident: true });
-  }
-  renderTimelineRows();
-}
-
-function addTimelineEntry() {
-  clearFieldError("errTimeline");
-  const date = document.getElementById("tlDateInput").value;
-  const stage = document.getElementById("tlStageInput").value;
-  const note = document.getElementById("tlNoteInput").value.trim();
-
-  if (!date) {
-    setFieldError("errTimeline", "Select a date before adding a timeline milestone.");
-    return;
-  }
-  if (note.length < 3) {
-    setFieldError("errTimeline", "Enter a brief note (e.g., Notice sent via TCS or visited police station).");
-    return;
-  }
-
-  timelineEntries.push({
-    id: `tl-${Date.now()}`,
-    date,
-    stage,
-    note,
-    lockedIncident: false
-  });
-  timelineEntries.sort((a, b) => a.date.localeCompare(b.date));
-  document.getElementById("tlNoteInput").value = "";
-  renderTimelineRows();
-  if (currentCase) updateApplicationPreview();
-}
-
-function removeTimelineEntry(id) {
-  timelineEntries = timelineEntries.filter((t) => t.id !== id || t.lockedIncident);
-  renderTimelineRows();
-  if (currentCase) updateApplicationPreview();
-}
-
-function renderTimelineRows() {
-  const host = document.getElementById("timelineRows");
-  host.innerHTML = timelineEntries.map((t) => `
-    <div class="timeline-row">
-      <div>
-        <span class="mono-code tabular"><strong>${escapeHtml(t.date)}</strong></span> •
-        <span class="navy-code-badge">${escapeHtml(t.stage)}</span>
-        <span style="margin-left:6px;">${escapeHtml(t.note)}</span>
-      </div>
-      ${t.lockedIncident ? `<span class="muted-xs">Incident Anchor</span>` : `<button type="button" class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" data-tl-id="${escapeHtml(t.id)}" onclick="removeTimelineEntry(this.dataset.tlId)">Remove</button>`}
-    </div>
-  `).join("");
-}
-
-function formatTimelineText() {
-  if (!timelineEntries.length) return "";
-  return "CHRONOLOGY & NOTICE TIMELINE:\n" + timelineEntries
-    .map((t, i) => `${i + 1}. [${t.date}] ${t.stage}: ${t.note}`)
-    .join("\n");
-}
-
-// ============================================================================
-// Step 1 Primary Submission -> /api/legal + Tracking Card + PDF/Email Draft
+// Situation Submission -> Situation Analysis + Complaint PDF + Gmail Draft
 // ============================================================================
 async function analyzeIssue() {
   hideAlert();
@@ -347,18 +338,19 @@ async function analyzeIssue() {
   const incidentDate = document.getElementById("intakeIncidentDate").value;
   const narrative = document.getElementById("issueInput").value.trim();
   const relief = document.getElementById("intakeReliefInput").value.trim();
+  const opposing = document.getElementById("opposingPartyInput").value.trim();
 
   let hasErr = false;
   if (!district) {
-    setFieldError("errDistrict", "District / City is required.");
+    setFieldError("errDistrict", "Please enter your City / District.");
     hasErr = true;
   }
   if (!incidentDate) {
-    setFieldError("errIncidentDate", "Primary incident date is required.");
+    setFieldError("errIncidentDate", "Please select when it happened.");
     hasErr = true;
   }
   if (narrative.length < 10) {
-    setFieldError("errNarrative", "Please describe the facts in at least 10 characters.");
+    setFieldError("errNarrative", "Please write at least a sentence about what happened.");
     hasErr = true;
   }
   if (hasErr) return;
@@ -376,9 +368,10 @@ async function analyzeIssue() {
   document.getElementById("preSubmitState").classList.add("hidden");
   resultsEl.classList.add("hidden");
 
-  const enrichedNarrative = relief
-    ? `${narrative}\n\nTimeline:\n${formatTimelineText()}\n\nRelief Sought: ${relief}`
-    : `${narrative}\n\nTimeline:\n${formatTimelineText()}`;
+  const contextParts = [narrative];
+  if (opposing) contextParts.push(`Other Person / Office Involved: ${opposing}`);
+  if (relief) contextParts.push(`Outcome / Relief Wanted: ${relief}`);
+  const enrichedNarrative = contextParts.join("\n\n").slice(0, 3950);
 
   try {
     const response = await fetch("/api/legal", {
@@ -391,7 +384,7 @@ async function analyzeIssue() {
         tehsilOrArea: area,
         practiceArea,
         incidentDate,
-        narrative: enrichedNarrative.slice(0, 3950),
+        narrative: enrichedNarrative,
         attachments: localPreviewFiles.map((f) => ({
           fileName: f.fileName,
           mimeType: f.mimeType,
@@ -410,15 +403,16 @@ async function analyzeIssue() {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new Error(`Unexpected server response (HTTP ${response.status}).`);
+      throw new Error(`Unexpected response (HTTP ${response.status}).`);
     }
 
     if (!response.ok) {
-      throw new Error(parsed?.error || "Unable to analyze legal issue right now.");
+      throw new Error(parsed?.error || "Could not connect to the assistant right now.");
     }
 
+    currentAnalysis = parsed;
     currentCase = parsed.caseRecord || {
-      caseId: parsed.caseId || `LOCAL-${Date.now().toString(36).toUpperCase()}`,
+      caseId: parsed.caseId || `CASE-${Date.now().toString(36).toUpperCase()}`,
       createdAt: new Date().toISOString(),
       jurisdiction: { province, district, tehsilOrArea: area },
       practiceArea,
@@ -438,10 +432,10 @@ async function analyzeIssue() {
     resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) {
     showAlert(
-      err?.message || "Legal AI service is temporarily unavailable.",
-      "error",
-      `<button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="analyzeIssue()">Retry</button>
-       <button type="button" class="btn btn-navy" style="padding:4px 10px;font-size:11.5px;" onclick="buildOfflineCitizenDraft()">Use Offline Draft Builder</button>`
+      err?.message || "Connection issue while preparing your analysis.",
+      "warn",
+      `<button type="button" class="btn btn-navy" style="padding:4px 10px;font-size:11.5px;" onclick="analyzeIssue()">Try Again</button>
+       <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="buildOfflineCitizenDraft()">Prepare Offline Draft</button>`
     );
   } finally {
     btn.disabled = false;
@@ -459,30 +453,28 @@ function buildOfflineCitizenDraft() {
   const practiceArea = document.getElementById("intakePracticeArea").value;
   const incidentDate = document.getElementById("intakeIncidentDate").value;
   const narrative = document.getElementById("issueInput").value.trim();
-  const relief = document.getElementById("intakeReliefInput").value.trim() || "Appropriate legal relief under applicable Pakistani statutes.";
+  const opposing = document.getElementById("opposingPartyInput").value.trim() || "the concerned party";
 
   const fallbackCaseId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
-  const isCritical = practiceArea === "criminal_homicide";
   const offlineData = {
-    issue_summary: `Offline Citizen-Prepared Draft — ${practiceArea} (${district}, ${province})`,
+    issue_summary: `Your matter in ${area ? `${area}, ` : ""}${district} involves ${opposing}. Download your Complaint PDF below or call 1099 / 1991 for immediate guidance.`,
     applicable_laws: [],
-    penalty_and_bail: "Offline template mode: verify exact statutory sections and bail status at pakistancode.gov.pk or with a registered Advocate.",
-    recommended_forum: `${district}, ${province} Competent Court / Police Station / Authority (Verify Jurisdiction)`,
+    penalty_and_bail: {
+      bail_status: practiceArea === "criminal_homicide" ? "Non-Bailable" : "Civil / Not Applicable",
+      punishment: "Depends on the exact section applied once your documents are reviewed.",
+      fine: "As decided by the local court or office.",
+      details: "Offline mode active — reconnect to view detailed Pakistani law sections."
+    },
+    recommended_forum: `${area ? `${area}, ` : ""}${district} Local Court / Police Station / Relevant Office`,
     step_by_step_action: [
-      "Review facts, dates, and relief sought in the Draft Complaint below.",
-      "Verify all statutory sections and competent forum with a registered Advocate before filing.",
-      "Prepare supporting annexures listed in Step 2 Document Readiness."
+      "Download or print your Complaint PDF below.",
+      "Keep copies of your CNIC, bills, receipts, or messages ready.",
+      "Call 1099 or visit the nearest office shown on the map."
     ],
-    draft_application: `To,\nThe Competent Authority / Court / SHO,\n${area ? `${area}, ` : ""}${district}, ${province}\n\nSubject: Formal Complaint / Application (Ref: ${fallbackCaseId})\n\nRespected Sir/Madam,\n\n1. That the Applicant submits the following facts concerning the incident dated ${incidentDate}:\n${narrative}\n\n2. Relief Sought:\n${relief}\n\nRespectfully submitted by [Your Name].`,
-    emergency_protocol: isCritical
-      ? {
-          isCritical: true,
-          headline: "IMMEDIATE LIFE-SAFETY PRIORITY — Call 15 (Police) / 1122 (Rescue) / 911 immediately.",
-          actions: ["Prioritize physical safety and preserve evidence.", "Request immediate FIR u/s 154 CrPC 1898 and MLC."]
-        }
-      : { isCritical: false }
+    draft_application: ""
   };
 
+  currentAnalysis = offlineData;
   currentCase = {
     caseId: fallbackCaseId,
     createdAt: new Date().toISOString(),
@@ -500,83 +492,88 @@ function buildOfflineCitizenDraft() {
 }
 
 function renderWorkspaceResults(data) {
-  const emergency = data.emergency_protocol || currentCase?.emergencyProtocol;
-  const emergencyBanner = document.getElementById("emergencySafetyBanner");
-
-  if (emergency && emergency.isCritical) {
-    document.getElementById("emergencyHeadline").textContent = emergency.headline;
-    document.getElementById("emergencySteps").innerHTML = (emergency.actions || []).map((a) => `<li>${escapeHtml(a)}</li>`).join("");
-    emergencyBanner.classList.remove("hidden");
-  } else {
-    emergencyBanner.classList.add("hidden");
-  }
-
   const prov = document.getElementById("intakeProvince").value.trim();
   const dist = document.getElementById("intakeDistrict").value.trim();
   const area = document.getElementById("intakeArea").value.trim();
-  const forumTagText = `Informational Routing: ${[area, dist, prov].filter(Boolean).join(", ")}`;
+  const practiceArea = document.getElementById("intakePracticeArea").value;
+  const locText = [area, dist, prov].filter(Boolean).join(", ");
 
-  document.getElementById("resCaseIdBadge").textContent = `Ref: ${currentCase?.caseId || "DRAFT"}`;
-  document.getElementById("resForumRouteTag").textContent = forumTagText;
-  document.getElementById("resSummary").textContent = data.issue_summary || "Citizen-Reviewed Legal Draft";
-  document.getElementById("resCreatedMeta").textContent = `Generated: ${new Date(currentCase?.createdAt || Date.now()).toLocaleString("en-PK")} • Incident Date: ${document.getElementById("intakeIncidentDate").value}`;
+  updateDynamicCallNowButtons(practiceArea);
 
-  // Step 1 Primary: Complaint PDF + Email Draft
-  document.getElementById("applicantCity").value = [area, dist, prov].filter(Boolean).join(", ");
-  updateApplicationPreview(data.draft_application || "");
+  document.getElementById("resCaseIdBadge").textContent = `Ref: ${currentCase?.caseId || "SAVED"}`;
+  document.getElementById("resForumRouteTag").textContent = locText;
+  document.getElementById("resSummary").textContent = data.issue_summary || "Your Situation Summary";
 
-  // Applicable Laws & Forum Reference
-  const laws = Array.isArray(data.applicable_laws) ? data.applicable_laws : [];
-  document.getElementById("resLaws").innerHTML = laws.length
-    ? laws.map((l) => `
-      <div class="law-item">
-        <div class="law-item-head">
-          <span class="navy-code-badge">${escapeHtml(l?.code || "Statute")}</span>
-          <span class="candidate-tag">Informational Reference</span>
-        </div>
-        <h4>${escapeHtml(l?.title || "")}</h4>
-        <p>${escapeHtml(l?.explanation || "")}</p>
-      </div>`).join("")
-    : `<div class="empty-state"><h4>Offline / No AI Statutes Loaded</h4><p>Consult a registered Advocate or verify applicable statutes at pakistancode.gov.pk.</p></div>`;
+  // Plain 2-3 line summary of what to do next
+  const firstSteps = (Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [])
+    .slice(0, 2)
+    .map((s) => String(s).replace(/^\d+[\.\)\-]\s*/, ""))
+    .join(" ");
+  const forum = String(data.recommended_forum || `${dist} Local Court / Police Station`);
+  document.getElementById("laSummary").textContent =
+    `${data.issue_summary || ""} Nearest office: ${forum}.${firstSteps ? ` Next: ${firstSteps}` : ""}`.trim();
 
+  // Bail Status + Expected Penalty / Relief
   const pb = data.penalty_and_bail;
-  const penaltyEl = document.getElementById("resPenalty");
+  const bailHost = document.getElementById("laBailStatus");
+  const penaltyHost = document.getElementById("laPenaltyRelief");
+
   if (pb && typeof pb === "object") {
-    penaltyEl.innerHTML = `
-      <div><span class="gold-badge">${escapeHtml(pb.bail_status || "Verify Bail Status")}</span></div>
-      ${pb.punishment ? `<div><strong>Punishment:</strong> ${escapeHtml(pb.punishment)}</div>` : ""}
-      ${pb.fine ? `<div><strong>Fine:</strong> ${escapeHtml(pb.fine)}</div>` : ""}
+    const bailText = pb.bail_status || "Not Applicable";
+    const isNonBailable = /non[-\s]?bailable/i.test(bailText);
+    const isBailable = !isNonBailable && /bailable/i.test(bailText);
+    const bailCls = isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge";
+    bailHost.innerHTML = `<span class="${bailCls}">${escapeHtml(bailText)}</span>`;
+    penaltyHost.innerHTML = `
+      ${pb.punishment ? `<div><strong>Penalty / Relief:</strong> ${escapeHtml(pb.punishment)}</div>` : ""}
+      ${pb.fine ? `<div><strong>Fine / Compensation:</strong> ${escapeHtml(pb.fine)}</div>` : ""}
       ${pb.details ? `<div>${escapeHtml(pb.details)}</div>` : ""}
     `;
   } else {
-    penaltyEl.textContent = pb || "";
+    const rawPb = String(pb || "Civil / Not Applicable");
+    const isNonBailable = /non[-\s]?bailable/i.test(rawPb);
+    const isBailable = !isNonBailable && /bailable/i.test(rawPb);
+    const bailLabel = isNonBailable ? "Non-Bailable" : isBailable ? "Bailable" : "Not Applicable";
+    bailHost.innerHTML = `<span class="${isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge"}">${bailLabel}</span>`;
+    penaltyHost.textContent = rawPb;
   }
 
-  const forum = String(data.recommended_forum || "District & Sessions Court");
-  document.getElementById("resForum").innerHTML = `
-    <strong>Informational Forum Tag: ${escapeHtml(forum)}</strong>
-    <div style="margin-top:8px;">
-      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${forum}, ${dist}, ${prov}, Pakistan`)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
-        View Authority Area on Google Maps &rarr;
+  document.getElementById("laForum").innerHTML = `
+    <strong>${escapeHtml(forum)}</strong>
+    <div style="margin-top:6px;">
+      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${forum}, ${locText}, Pakistan`)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;">
+        Open in Google Maps &rarr;
       </a>
     </div>
   `;
 
-  // Step 2: Document Readiness Checklist + Action Steps
-  const areaKey = document.getElementById("intakePracticeArea").value;
-  const docChecklist = READINESS_CHECKLISTS[areaKey] || READINESS_CHECKLISTS.civil;
-  document.getElementById("docReadinessChecklist").innerHTML = docChecklist.map((docItem, idx) => `
-    <li class="step-item">
-      <input type="checkbox" id="doc-chk-${idx}" class="step-check" />
-      <label for="doc-chk-${idx}" style="cursor:pointer;">${escapeHtml(docItem)}</label>
-    </li>
-  `).join("");
+  const laws = Array.isArray(data.applicable_laws) ? data.applicable_laws : [];
+  document.getElementById("resLaws").innerHTML = laws.length
+    ? laws.map((l) => `
+      <div class="law-item">
+        <span class="navy-code-badge">${escapeHtml(l?.code || "Pakistani Law")}</span>
+        <h4>${escapeHtml(l?.title || "")}</h4>
+        <p>${escapeHtml(l?.explanation || "")}</p>
+      </div>`).join("")
+    : `<div class="empty-state"><h4>Offline Mode</h4><p>Reconnect to view detailed Pakistani &amp; Sindh law sections.</p></div>`;
 
+  // Auto-written PDF & Gmail Draft
+  refreshAutoOutputs();
+
+  // Next Actions & Helpful Documents (after PDF & Gmail)
   const steps = Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [];
   document.getElementById("resSteps").innerHTML = steps.map((s, idx) => `
     <li class="step-item">
       <input type="checkbox" id="act-chk-${idx}" class="step-check" />
       <label for="act-chk-${idx}" style="cursor:pointer;"><strong>Step ${idx + 1}:</strong> ${escapeHtml(String(s).replace(/^\d+[\.\)\-]\s*/, ""))}</label>
+    </li>
+  `).join("");
+
+  const docChecklist = READINESS_CHECKLISTS[practiceArea] || READINESS_CHECKLISTS.civil;
+  document.getElementById("docReadinessChecklist").innerHTML = docChecklist.map((docItem, idx) => `
+    <li class="step-item">
+      <input type="checkbox" id="doc-chk-${idx}" class="step-check" />
+      <label for="doc-chk-${idx}" style="cursor:pointer;">${escapeHtml(docItem)}</label>
     </li>
   `).join("");
 
@@ -586,147 +583,155 @@ function renderWorkspaceResults(data) {
 }
 
 // ============================================================================
-// Step 1: Complaint PDF + Ready-to-Copy Email Draft (With Optional PII Masking)
+// Auto-Written Situation-Based Complaint PDF & Ready Gmail Draft
 // ============================================================================
-function updateApplicationPreview(overrideDraft = null) {
-  if (typeof overrideDraft === "string") latestRawDraft = overrideDraft;
-  const redactPii = Boolean(document.getElementById("piiRedactToggle")?.checked);
-  const name = document.getElementById("applicantName").value.trim();
-  const cnic = document.getElementById("applicantCnic").value.trim();
-  const phone = document.getElementById("applicantPhone").value.trim();
-  const city = document.getElementById("applicantCity").value.trim();
-  const dateInput = document.getElementById("applicantDate").value;
+function buildSituationComplaintText() {
+  const aiDraft = currentAnalysis?.draft_application || currentCase?.analysis?.draft_application || "";
+  const prov = document.getElementById("intakeProvince").value.trim();
+  const dist = document.getElementById("intakeDistrict").value.trim();
+  const area = document.getElementById("intakeArea").value.trim();
+  const loc = [area, dist, prov].filter(Boolean).join(", ");
+  const incDate = document.getElementById("intakeIncidentDate").value;
+  const narrative = document.getElementById("issueInput").value.trim();
   const relief = document.getElementById("intakeReliefInput").value.trim();
+  const opposing = document.getElementById("opposingPartyInput").value.trim();
+  const name = document.getElementById("applicantName").value.trim() || "Concerned Citizen";
+  const phone = document.getElementById("applicantPhone").value.trim() || "Not provided";
+  const cnic = document.getElementById("applicantCnic").value.trim() || "On request";
+  const forum = currentAnalysis?.recommended_forum || `The Concerned Officer / Court, ${loc}`;
+  const todayFormatted = new Date().toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" });
 
-  const formattedDate = dateInput
-    ? new Date(`${dateInput}T00:00:00`).toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" })
-    : new Date().toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" });
+  if (aiDraft && aiDraft.trim().length > 40) {
+    let text = aiDraft
+      .replace(/\[Your Name\]/gi, name)
+      .replace(/\[Father'?s\/Husband'?s Name\]/gi, "—")
+      .replace(/\[CNIC(?:\s*Number)?\]/gi, cnic)
+      .replace(/\[(?:Phone|Contact|Mobile)(?:\s*Number)?\]/gi, phone)
+      .replace(/\[(?:City|Address|Court)\]/gi, loc)
+      .replace(/\[Date\]/gi, todayFormatted);
 
-  let bodyText = latestRawDraft || currentCase?.analysis?.draft_application || "";
-  if (name) bodyText = bodyText.replace(/\[Your Name\]/gi, name);
-  if (cnic) bodyText = bodyText.replace(/\[CNIC(?:\s*Number)?\]/gi, cnic);
-  if (phone) bodyText = bodyText.replace(/\[(?:Phone|Contact|Mobile)(?:\s*Number)?\]/gi, phone);
-  if (city) bodyText = bodyText.replace(/\[(?:City|Address|Court)\]/gi, city);
-  bodyText = bodyText.replace(/\[Date\]/gi, formattedDate);
-
-  let timelineText = formatTimelineText();
-  let reliefText = relief ? `RELIEF SOUGHT:\n${relief}` : "";
-
-  if (redactPii) {
-    bodyText = maskSensitivePii(bodyText);
-    timelineText = maskSensitivePii(timelineText);
-    reliefText = maskSensitivePii(reliefText);
+    if (opposing && !text.toLowerCase().includes(opposing.toLowerCase())) {
+      text += `\n\nConcerned Person / Office: ${opposing}`;
+    }
+    if (relief && !text.toLowerCase().includes(relief.toLowerCase())) {
+      text += `\n\nRequested Relief:\n${relief}`;
+    }
+    return text;
   }
 
-  const displayCnic = redactPii && cnic ? maskSensitivePii(cnic) : (cnic || "[CNIC]");
-  const displayPhone = redactPii && phone ? maskSensitivePii(phone) : (phone || "[Phone]");
-
-  document.getElementById("paperRefId").textContent = currentCase?.caseId || "DRAFT";
-  document.getElementById("paperApplicantCity").textContent = city || "[District / Province]";
-  document.getElementById("paperDate").textContent = formattedDate;
-
-  const tlBlock = document.getElementById("paperTimelineBlock");
-  tlBlock.textContent = timelineText;
-  tlBlock.classList.toggle("hidden", !timelineText);
-
-  document.getElementById("paperBody").textContent = bodyText;
-
-  const reliefBlock = document.getElementById("paperReliefBlock");
-  reliefBlock.textContent = reliefText;
-  reliefBlock.classList.toggle("hidden", !reliefText);
-
-  document.getElementById("paperApplicantName").textContent = name || "[Your Name]";
-  document.getElementById("paperApplicantCnic").textContent = displayCnic;
-  document.getElementById("paperApplicantPhone").textContent = displayPhone;
-
-  // Update Ready-to-Copy Email Draft (User-Triggered Only)
-  const subject = `Complaint / Legal Representation Draft [Ref: ${currentCase?.caseId || "DRAFT"}] — ${city || "Pakistan"}`;
-  const emailBody = [
-    `Reference ID: ${currentCase?.caseId || "DRAFT"}`,
-    `Draft Date: ${formattedDate}`,
-    `Informational Jurisdiction Tag: ${city || "Pakistan"}`,
+  return [
+    "To,",
+    forum,
+    loc,
     "",
-    timelineText,
-    timelineText ? "" : null,
-    bodyText,
-    reliefText ? `\n${reliefText}` : null,
+    `Subject: Complaint / Request for Assistance (Ref: ${currentCase?.caseId || "CITIZEN"})`,
     "",
-    `Applicant: ${name || "[Your Name]"} | CNIC: ${displayCnic} | Phone: ${displayPhone}`,
+    "Respected Sir/Madam,",
     "",
-    "---",
-    "Draft / Citizen-Reviewed via HaqooqAI. Informational preparedness only — not formal legal representation."
-  ].filter((line) => line !== null).join("\n");
+    `I, ${name}, resident of ${loc}, respectfully share the following matter dated ${incDate}:`,
+    "",
+    narrative,
+    opposing ? `\nConcerned Person / Office: ${opposing}` : "",
+    relief ? `\nHelp / Outcome Requested:\n${relief}` : "",
+    "",
+    "I kindly request your prompt help in accordance with Pakistani law.",
+    "",
+    "Thank you.",
+    `Sincerely,\n${name}\nPhone: ${phone} | CNIC: ${cnic}`
+  ].filter((line) => line !== "").join("\n");
+}
 
-  document.getElementById("emailSubjectPreview").value = subject;
-  document.getElementById("emailBodyPreview").value = emailBody;
+function refreshAutoOutputs() {
+  if (!currentCase) return;
+  const redact = Boolean(document.getElementById("piiRedactToggle")?.checked);
+  const prov = document.getElementById("intakeProvince").value.trim();
+  const dist = document.getElementById("intakeDistrict").value.trim();
+  const area = document.getElementById("intakeArea").value.trim();
+  const loc = [area, dist, prov].filter(Boolean).join(", ");
+  const name = document.getElementById("applicantName").value.trim() || "Concerned Citizen";
+  const phone = document.getElementById("applicantPhone").value.trim() || "Not provided";
+  const cnic = document.getElementById("applicantCnic").value.trim() || "On request";
+  const todayFormatted = new Date().toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" });
+
+  let complaintText = buildSituationComplaintText();
+  let dispPhone = phone;
+  let dispCnic = cnic;
+  if (redact) {
+    complaintText = maskSensitivePii(complaintText);
+    dispPhone = phone === "Not provided" ? phone : maskSensitivePii(phone);
+    dispCnic = cnic === "On request" ? cnic : maskSensitivePii(cnic);
+  }
+
+  document.getElementById("paperRefId").textContent = currentCase.caseId || "SAVED";
+  document.getElementById("paperApplicantCity").textContent = loc;
+  document.getElementById("paperDate").textContent = todayFormatted;
+  document.getElementById("paperBody").textContent = complaintText;
+  document.getElementById("paperApplicantName").textContent = name;
+  document.getElementById("paperApplicantPhone").textContent = dispPhone;
+  document.getElementById("paperApplicantCnic").textContent = dispCnic;
+
+  const subject = `Complaint / Assistance Request [Ref: ${currentCase.caseId}] — ${loc}`;
+  const gmailBody = `${complaintText}\n\n---\nCase Reference: ${currentCase.caseId}\nSubmitted by: ${name} | Phone: ${dispPhone}`;
+
+  document.getElementById("emailSubjectDisplay").textContent = subject;
+  document.getElementById("emailBodyDisplay").textContent = gmailBody;
+
+  const trimmedBody = gmailBody.slice(0, 1750);
+  document.getElementById("gmailComposeLink").href =
+    `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
   document.getElementById("mailtoPrefillLink").href =
-    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody.slice(0, 1800))}`;
-}
-
-async function copyTrackingRef() {
-  if (!currentCase?.caseId) return;
-  try {
-    await navigator.clipboard.writeText(currentCase.caseId);
-    const lbl = document.getElementById("copyRefBtnText");
-    lbl.textContent = "Copied!";
-    setTimeout(() => { lbl.textContent = "Copy Reference ID"; }, 1800);
-  } catch {
-    showAlert("Could not copy automatically. Reference ID: " + currentCase.caseId, "info");
-  }
-}
-
-async function copyDraft() {
-  const parts = [
-    `Reference ID: ${document.getElementById("paperRefId").textContent}`,
-    document.getElementById("paperTimelineBlock").innerText.trim(),
-    document.getElementById("paperBody").innerText.trim(),
-    document.getElementById("paperReliefBlock").innerText.trim(),
-    document.getElementById("a4Disclaimer").innerText.trim()
-  ].filter(Boolean).join("\n\n");
-
-  try {
-    await navigator.clipboard.writeText(parts);
-    const lbl = document.getElementById("copyDraftBtnText");
-    lbl.textContent = "Copied!";
-    setTimeout(() => { lbl.textContent = "Copy Complaint"; }, 1800);
-  } catch {
-    showAlert("Unable to copy automatically. Select the draft text and copy manually.");
-  }
+    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
 }
 
 async function copyEmailDraft() {
-  const subj = document.getElementById("emailSubjectPreview").value;
-  const body = document.getElementById("emailBodyPreview").value;
+  const subj = document.getElementById("emailSubjectDisplay").textContent;
+  const body = document.getElementById("emailBodyDisplay").textContent;
   try {
     await navigator.clipboard.writeText(`Subject: ${subj}\n\n${body}`);
     const lbl = document.getElementById("copyEmailBtnText");
-    lbl.textContent = "Email Copied!";
-    setTimeout(() => { lbl.textContent = "Copy Email Draft"; }, 1800);
+    lbl.textContent = "Copied!";
+    setTimeout(() => { lbl.textContent = "Copy Gmail Draft"; }, 1800);
   } catch {
-    showAlert("Unable to copy automatically. Select the Email Body and copy manually.");
+    showAlert("Select the email text above and copy manually.", "info");
+  }
+}
+
+async function copySimpleSummary() {
+  if (!currentCase) return;
+  const summary = document.getElementById("laSummary").textContent;
+  const bail = document.getElementById("laBailStatus").innerText.trim();
+  const forum = document.getElementById("laForum").innerText.trim();
+  const text = `HaqooqAI Summary (Ref: ${currentCase.caseId})\n\n${summary}\nBail Status: ${bail}\nOffice: ${forum}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    const lbl = document.getElementById("copySummaryBtnText");
+    lbl.textContent = "Copied!";
+    setTimeout(() => { lbl.textContent = "Copy Summary"; }, 1800);
+  } catch {
+    showAlert("Reference ID: " + currentCase.caseId, "info");
   }
 }
 
 async function downloadOfficialPDF() {
   const paper = document.getElementById("applicationPaper");
   if (!paper || typeof html2pdf === "undefined") {
-    showAlert("PDF exporter is still loading. Use Print PDF -> Save as PDF.");
+    showAlert("PDF exporter is still loading. Please tap Print -> Save as PDF.", "info");
     return;
   }
   const btn = document.getElementById("downloadPdfBtn");
   const btnText = document.getElementById("downloadPdfBtnText");
   btn.disabled = true;
-  btnText.textContent = "Generating PDF...";
+  btnText.textContent = "Preparing PDF...";
   try {
     await html2pdf().set({
       margin: [12, 12, 12, 12],
-      filename: `${currentCase?.caseId || "HaqooqAI"}-Citizen-Draft.pdf`,
+      filename: `${currentCase?.caseId || "HaqooqAI"}-Complaint.pdf`,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
     }).from(paper).save();
   } catch {
-    showAlert("Could not generate PDF directly. Use Print PDF -> Save as PDF.");
+    showAlert("Please tap Print -> Save as PDF.", "info");
   } finally {
     btn.disabled = false;
     btnText.textContent = "Download Complaint PDF";
@@ -735,14 +740,121 @@ async function downloadOfficialPDF() {
 
 function shareWhatsApp() {
   if (!currentCase) return;
-  const summary = document.getElementById("resSummary").textContent;
-  const rawMsg = `*HaqooqAI Reference: ${currentCase.caseId}*\n\n${summary}\n\n_Draft / Citizen-Reviewed informational summary under Pakistani law._`;
-  const msg = document.getElementById("piiRedactToggle")?.checked ? maskSensitivePii(rawMsg) : rawMsg;
+  const summary = document.getElementById("laSummary").textContent;
+  const raw = `*HaqooqAI Case Ref: ${currentCase.caseId}*\n\n${summary}`;
+  const msg = document.getElementById("piiRedactToggle")?.checked ? maskSensitivePii(raw) : raw;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
 }
 
 // ============================================================================
-// Step 2: Client-Side SHA-256 Hash Preview & Optional Evidence Vault Sealing
+// Local Saved Cases / Quick History Tab
+// ============================================================================
+function loadSavedHistory() {
+  try {
+    const raw = localStorage.getItem(SAVED_CASES_STORAGE_KEY);
+    savedHistory = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(savedHistory)) savedHistory = [];
+  } catch {
+    savedHistory = [];
+  }
+  const badge = document.getElementById("savedCasesCount");
+  if (badge) badge.textContent = savedHistory.length;
+}
+
+function saveCurrentToHistory() {
+  if (!currentCase || !currentAnalysis) return;
+  loadSavedHistory();
+  const entry = {
+    caseId: currentCase.caseId,
+    savedAt: new Date().toISOString(),
+    province: document.getElementById("intakeProvince").value.trim(),
+    district: document.getElementById("intakeDistrict").value.trim(),
+    area: document.getElementById("intakeArea").value.trim(),
+    practiceArea: document.getElementById("intakePracticeArea").value,
+    incidentDate: document.getElementById("intakeIncidentDate").value,
+    narrative: document.getElementById("issueInput").value.trim(),
+    opposing: document.getElementById("opposingPartyInput").value.trim(),
+    relief: document.getElementById("intakeReliefInput").value.trim(),
+    analysis: currentAnalysis,
+    caseRecord: currentCase
+  };
+  savedHistory = [entry, ...savedHistory.filter((item) => item.caseId !== entry.caseId)].slice(0, 25);
+  try {
+    localStorage.setItem(SAVED_CASES_STORAGE_KEY, JSON.stringify(savedHistory));
+  } catch { /* quota fallback */ }
+  loadSavedHistory();
+  const lbl = document.getElementById("saveLocalBtnText");
+  if (lbl) {
+    lbl.textContent = "Saved!";
+    setTimeout(() => { lbl.textContent = "Save Case"; }, 1800);
+  }
+}
+
+function renderSavedCasesPanel() {
+  loadSavedHistory();
+  const host = document.getElementById("savedCasesList");
+  if (!host) return;
+  if (!savedHistory.length) {
+    host.innerHTML = `
+      <div class="empty-state">
+        <h4>No Saved Cases Yet</h4>
+        <p>Describe your situation first, then tap <strong>Save Case</strong> to keep a quick copy here.</p>
+        <button type="button" class="btn btn-emerald" onclick="switchCitizenTab('intake')">Describe a Situation</button>
+      </div>`;
+    return;
+  }
+
+  host.innerHTML = savedHistory.map((item) => `
+    <div class="audit-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+          <span class="ref-badge">${escapeHtml(item.caseId)}</span>
+          <span class="muted-xs">${escapeHtml(new Date(item.savedAt).toLocaleDateString("en-PK"))}</span>
+        </div>
+        <strong style="color:var(--navy);font-size:13.5px;">${escapeHtml(item.analysis?.issue_summary || item.practiceArea)}</strong>
+        <div class="muted-xs">${escapeHtml([item.area, item.district, item.province].filter(Boolean).join(", "))}</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-navy" data-case-id="${escapeHtml(item.caseId)}" onclick="restoreSavedCase(this.dataset.caseId)">Open</button>
+        <button type="button" class="btn btn-secondary" data-case-id="${escapeHtml(item.caseId)}" onclick="removeSavedCase(this.dataset.caseId)">Remove</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function restoreSavedCase(caseId) {
+  const item = savedHistory.find((s) => s.caseId === caseId);
+  if (!item) return;
+  document.getElementById("intakeProvince").value = item.province || "Sindh";
+  document.getElementById("intakeDistrict").value = item.district || "Hyderabad";
+  document.getElementById("intakeArea").value = item.area || "";
+  document.getElementById("intakePracticeArea").value = item.practiceArea || "civil";
+  document.getElementById("intakeIncidentDate").value = item.incidentDate || new Date().toISOString().split("T")[0];
+  document.getElementById("issueInput").value = item.narrative || "";
+  document.getElementById("opposingPartyInput").value = item.opposing || "";
+  document.getElementById("intakeReliefInput").value = item.relief || "";
+  syncForumTagPreview();
+
+  currentAnalysis = item.analysis;
+  currentCase = item.caseRecord || { caseId: item.caseId };
+  switchCitizenTab("intake");
+  renderWorkspaceResults(item.analysis);
+  document.getElementById("preSubmitState").classList.add("hidden");
+  document.getElementById("resultsSection").classList.remove("hidden");
+  document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function removeSavedCase(caseId) {
+  savedHistory = savedHistory.filter((s) => s.caseId !== caseId);
+  try {
+    localStorage.setItem(SAVED_CASES_STORAGE_KEY, JSON.stringify(savedHistory));
+  } catch { /* ignore */ }
+  loadSavedHistory();
+  renderSavedCasesPanel();
+}
+
+// ============================================================================
+// Optional Document Check & SHA-256 Receipt Fingerprint
 // ============================================================================
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -752,7 +864,7 @@ function fileToBase64(file) {
       const idx = raw.indexOf(",");
       resolve(idx >= 0 ? raw.slice(idx + 1) : raw);
     };
-    reader.onerror = () => reject(new Error("Failed to read file bytes."));
+    reader.onerror = () => reject(new Error("Failed to read file."));
     reader.readAsDataURL(file);
   });
 }
@@ -761,17 +873,15 @@ async function handleVaultFilesPreview(event) {
   clearFieldError("errVaultFile");
   const files = Array.from(event.target.files || []).slice(0, 10);
   const preview = [];
-  const docType = document.getElementById("intakePracticeArea").value === "land_encroachment"
-    ? "title_fard_or_evidence"
-    : "supporting_evidence";
+  const docType = document.getElementById("intakePracticeArea").value === "land_encroachment" ? "title_fard_or_evidence" : "supporting_evidence";
 
   for (const file of files) {
     if (!ALLOWED_VAULT_EXT_RE.test(file.name)) {
-      setFieldError("errVaultFile", `Blocked '${file.name}': only PDF, JPG, PNG, and WEBP files are permitted.`);
+      setFieldError("errVaultFile", `Please choose PDF, JPG, PNG, or WEBP files only (${file.name} skipped).`);
       continue;
     }
     if (file.size === 0 || file.size > MAX_VAULT_BYTES) {
-      setFieldError("errVaultFile", `Rejected '${file.name}': file must be between 1 byte and 4 MB.`);
+      setFieldError("errVaultFile", `File '${file.name}' must be under 4 MB.`);
       continue;
     }
     let sha256 = "";
@@ -779,20 +889,9 @@ async function handleVaultFilesPreview(event) {
       const buf = await file.arrayBuffer();
       const digest = await crypto.subtle.digest("SHA-256", buf);
       sha256 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    } catch {
-      sha256 = "unavailable";
-    }
-    preview.push({
-      file,
-      fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
-      sizeBytes: file.size,
-      sha256,
-      documentType: docType,
-      uploadedAt: new Date().toISOString()
-    });
+    } catch { sha256 = "unavailable"; }
+    preview.push({ file, fileName: file.name, mimeType: file.type || "application/octet-stream", sizeBytes: file.size, sha256, documentType: docType, uploadedAt: new Date().toISOString() });
   }
-
   localPreviewFiles = preview;
   renderLocalHashPreviews();
 }
@@ -801,12 +900,12 @@ function renderLocalHashPreviews() {
   const host = document.getElementById("localHashPreviewList");
   if (!host) return;
   if (!localPreviewFiles.length) {
-    host.innerHTML = `<div class="empty-state" style="padding:14px;"><p>No files staged for SHA-256 hash preview. Select a PDF or image above to inspect its cryptographic fingerprint locally.</p></div>`;
+    host.innerHTML = `<p class="muted-xs" style="margin:0;">Optional: choose a photo or PDF above to generate its check code on your device.</p>`;
     return;
   }
   host.innerHTML = localPreviewFiles.map((f) => `
     <div class="audit-row">
-      <strong>Local Hash Preview: ${escapeHtml(f.fileName)}</strong> (${(f.sizeBytes / 1024).toFixed(1)} KB)<br/>
+      <strong>${escapeHtml(f.fileName)}</strong> (${(f.sizeBytes / 1024).toFixed(1)} KB)<br/>
       SHA-256: <code class="mono-code">${escapeHtml(f.sha256)}</code>
     </div>
   `).join("");
@@ -815,16 +914,13 @@ function renderLocalHashPreviews() {
 async function uploadSelectedToVault() {
   clearFieldError("errVaultFile");
   if (!currentCase?.caseId || String(currentCase.caseId).startsWith("OFFLINE-")) {
-    setFieldError("errVaultFile", "Evidence Vault sealing requires an online persisted Case ID (run Step 1 online first).");
+    setFieldError("errVaultFile", "Saving to your case requires an online Case Reference.");
     return;
   }
   if (!localPreviewFiles.length) {
-    setFieldError("errVaultFile", "Select at least one PDF, JPG, PNG, or WEBP file first.");
+    setFieldError("errVaultFile", "Choose a PDF or photo file first.");
     return;
   }
-
-  const statusEl = document.getElementById("vaultStatusMsg");
-  statusEl.textContent = "Sealing selected files into Evidence Vault...";
 
   for (const item of localPreviewFiles) {
     try {
@@ -833,86 +929,57 @@ async function uploadSelectedToVault() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          caseId: currentCase.caseId,
-          fileName: item.fileName,
-          mimeType: item.mimeType,
-          contentBase64,
-          documentType: item.documentType,
-          consentToken: currentCase.consentToken || undefined
+          caseId: currentCase.caseId, fileName: item.fileName, mimeType: item.mimeType,
+          contentBase64, documentType: item.documentType, consentToken: currentCase.consentToken || undefined
         })
       });
       const data = await resp.json();
-      if (!resp.ok) throw new Error(data?.error || "Seal failed.");
+      if (!resp.ok) throw new Error(data?.error || "Could not save fingerprint.");
       sealedEvidenceList.unshift(data.evidence);
     } catch (err) {
-      setFieldError("errVaultFile", err?.message || `Failed to seal ${item.fileName}.`);
+      setFieldError("errVaultFile", err?.message || `Could not save ${item.fileName}.`);
     }
   }
-
   localPreviewFiles = [];
   document.getElementById("vaultFileUploadInput").value = "";
-  statusEl.textContent = `Sealed ${sealedEvidenceList.length} file(s) with immutable SHA-256 chain-of-custody.`;
   renderLocalHashPreviews();
   renderSealedEvidenceList();
 }
 
 async function verifySealedEvidence(btnEl) {
   const evidenceId = btnEl?.dataset?.evidenceId;
-  if (!evidenceId || !currentCase?.caseId) return;
   const file = document.getElementById(`verify-file-${evidenceId}`)?.files?.[0];
   const outEl = document.getElementById(`verify-res-${evidenceId}`);
-
-  if (!file) {
-    outEl.textContent = "Choose a file to compare.";
-    return;
-  }
-  if (!ALLOWED_VAULT_EXT_RE.test(file.name) || file.size > MAX_VAULT_BYTES) {
-    outEl.textContent = "Invalid file type or > 4 MB.";
-    return;
-  }
-
-  outEl.textContent = "Verifying...";
+  if (!file) return (outEl.textContent = "Choose a file first.");
   try {
     const contentBase64 = await fileToBase64(file);
     const resp = await fetch("/api/evidence/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        caseId: currentCase.caseId,
-        evidenceId,
-        fileName: file.name,
-        mimeType: file.type,
-        contentBase64,
-        consentToken: currentCase.consentToken || undefined
+        caseId: currentCase.caseId, evidenceId, fileName: file.name, mimeType: file.type,
+        contentBase64, consentToken: currentCase.consentToken || undefined
       })
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data?.error || "Verification failed.");
-    outEl.innerHTML = data.verified
-      ? `<span class="emerald-badge">MATCH — Untampered</span>`
-      : `<span class="gold-badge" style="background:#fef2f2;color:#991b1b;">TAMPERED</span>`;
-  } catch (err) {
-    outEl.textContent = err?.message || "Verification failed.";
-  }
+    outEl.innerHTML = data.verified ? `<span class="emerald-badge">MATCH</span>` : `<span class="crimson-badge">CHANGED</span>`;
+  } catch (err) { outEl.textContent = err?.message || "Verification failed."; }
 }
 
 function renderSealedEvidenceList() {
   const host = document.getElementById("sealedEvidenceList");
   if (!host) return;
-  if (!sealedEvidenceList.length) {
-    host.innerHTML = "";
-    return;
-  }
   host.innerHTML = sealedEvidenceList.map((e) => `
     <div class="audit-row">
       <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-        <strong>Sealed: ${escapeHtml(e.fileName)} (v${escapeHtml(e.version)})</strong>
-        <span class="emerald-badge">${escapeHtml(e.evidenceId)} • ${escapeHtml(e.uploaderRole)}</span>
+        <strong>Saved: ${escapeHtml(e.fileName)} (v${escapeHtml(e.version)})</strong>
+        <span class="emerald-badge">${escapeHtml(e.evidenceId)}</span>
       </div>
       <div style="margin-top:4px;">SHA-256: <code class="mono-code">${escapeHtml(e.sha256)}</code></div>
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <input id="verify-file-${escapeHtml(e.evidenceId)}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style="font-size:11px;" />
-        <button type="button" class="btn btn-secondary" data-evidence-id="${escapeHtml(e.evidenceId)}" style="padding:4px 10px;font-size:11px;" onclick="verifySealedEvidence(this)">Verify Integrity</button>
+        <button type="button" class="btn btn-secondary" data-evidence-id="${escapeHtml(e.evidenceId)}" style="padding:4px 10px;font-size:11px;" onclick="verifySealedEvidence(this)">Check Integrity</button>
         <span id="verify-res-${escapeHtml(e.evidenceId)}" style="font-size:11.5px;"></span>
       </div>
     </div>
@@ -920,11 +987,11 @@ function renderSealedEvidenceList() {
 }
 
 // ============================================================================
-// Recommended Advocates & Opt-In Consent + Instant Revocation
+// Matched Advocates & Optional Sharing
 // ============================================================================
 async function loadRecommendedAdvocates({ province, district, tehsilOrArea, practiceArea }) {
   const listEl = document.getElementById("advocatesList");
-  listEl.innerHTML = `<p class="loading-caption">Matching Advocates strictly by jurisdiction (${escapeHtml(district)}, ${escapeHtml(province)}), practice area, and availability...</p>`;
+  listEl.innerHTML = `<p class="muted-xs">Checking local legal aid &amp; available advocates for ${escapeHtml(district)}, ${escapeHtml(province)}...</p>`;
 
   try {
     const params = new URLSearchParams({ province, district, tehsilOrArea, practiceArea });
@@ -936,9 +1003,8 @@ async function loadRecommendedAdvocates({ province, district, tehsilOrArea, prac
     if (!advocates.length) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <h4>No Advocates Currently Marked Available in ${escapeHtml(district)}, ${escapeHtml(province)}</h4>
-          <p>HaqooqAI never shows paid ads or out-of-jurisdiction lead rankings. Check the District Bar Legal Aid desk on the map below.</p>
-          <button type="button" class="btn btn-secondary" onclick="showAllPakistanDirectory()">View Bar Legal Aid Map</button>
+          <h4>No Advocates Marked Available in ${escapeHtml(district)} Right Now</h4>
+          <p>Check the Hyderabad / Sindh Bar Legal Aid locations on the map below or call 1099 for free guidance.</p>
         </div>`;
       return;
     }
@@ -949,47 +1015,38 @@ async function loadRecommendedAdvocates({ province, district, tehsilOrArea, prac
           <div>
             <span class="emerald-badge">${escapeHtml(adv.matchReason)}</span>
             <h4>${escapeHtml(adv.name)}</h4>
-            <p class="advocate-meta">Bar ID: <code class="mono-code">${escapeHtml(adv.barCouncilId)}</code> • Available Now • Languages: ${escapeHtml((adv.languages || []).join(", "))}</p>
+            <p class="advocate-meta">Bar ID: <code class="mono-code">${escapeHtml(adv.barCouncilId)}</code> • Languages: ${escapeHtml((adv.languages || []).join(", "))}</p>
             <p class="advocate-addr">${escapeHtml(adv.chamberAddress)}</p>
           </div>
-          <div class="advocate-actions">
+          <div>
             <button type="button" class="btn btn-navy" data-adv-id="${escapeHtml(adv.id)}" data-adv-name="${escapeHtml(adv.name)}" onclick="selectAdvocateFromBtn(this)">
-              Share Brief with Consent
+              Share With Consent
             </button>
           </div>
         </div>
-        <div class="anti-solicitation-box">
-          <strong>Anti-Solicitation &amp; Zero-Fee Disclosure:</strong> ${escapeHtml(adv.antiSolicitationDisclosure)}
-        </div>
+        <div class="anti-solicitation-box">${escapeHtml(adv.antiSolicitationDisclosure)}</div>
       </article>
     `).join("");
   } catch (err) {
-    listEl.innerHTML = `<div class="alert-box"><span>${escapeHtml(err?.message || "Unable to load advocates.")}</span></div>`;
+    listEl.innerHTML = `<div class="alert-box"><span>${escapeHtml(err?.message || "Could not load advocate list.")}</span></div>`;
   }
 }
 
 async function selectAdvocateFromBtn(btnEl) {
-  const advId = btnEl?.dataset?.advId || null;
-  const advName = btnEl?.dataset?.advName || null;
   document.getElementById("consentToggle").checked = true;
-  await handleConsentToggle(advId, advName);
+  await handleConsentToggle(btnEl?.dataset?.advId || null, btnEl?.dataset?.advName || null);
 }
 
 async function handleConsentToggle(advocateId = null, advocateName = null) {
   if (!currentCase?.caseId || String(currentCase.caseId).startsWith("OFFLINE-")) {
-    showAlert("Online Case ID is required before sharing with Advocate Chamber OS.");
+    showAlert("Connect online first to share your case with an Advocate Chamber.", "info");
     document.getElementById("consentToggle").checked = false;
     return;
   }
 
   const consentGiven = document.getElementById("consentToggle").checked;
-  if (!consentGiven) {
-    await revokeAccessInstant();
-    return;
-  }
+  if (!consentGiven) return revokeAccessInstant();
 
-  const statusEl = document.getElementById("consentStatusBox");
-  statusEl.textContent = "Recording explicit consent...";
   try {
     const resp = await fetch("/api/cases", {
       method: "PATCH",
@@ -1002,13 +1059,12 @@ async function handleConsentToggle(advocateId = null, advocateName = null) {
       })
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Consent update failed.");
-
+    if (!resp.ok) throw new Error(data?.error || "Could not share case.");
     currentCase = data.case;
     renderConsentPanel(advocateName);
   } catch (err) {
     document.getElementById("consentToggle").checked = Boolean(currentCase?.consentGiven);
-    showAlert(err?.message || "Could not update consent.");
+    showAlert(err?.message || "Could not update sharing setting.", "info");
   }
 }
 
@@ -1017,7 +1073,6 @@ async function revokeAccessInstant() {
     document.getElementById("consentToggle").checked = false;
     return;
   }
-  const reason = (document.getElementById("revokeReasonInput")?.value || "").trim() || "Citizen clicked Revoke Access.";
   try {
     const resp = await fetch("/api/cases", {
       method: "PATCH",
@@ -1026,60 +1081,42 @@ async function revokeAccessInstant() {
         caseId: currentCase.caseId,
         action: "revoke_consent",
         consentToken: currentCase.consentToken,
-        reason
+        reason: "Citizen turned off sharing."
       })
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Consent revocation failed.");
+    if (!resp.ok) throw new Error(data?.error || "Could not stop sharing.");
     currentCase = data.case;
     renderConsentPanel();
-    showAlert("Access revoked immediately. Chamber docket access terminated.", "info");
+    showAlert("Sharing turned off. Your case is private again.", "info");
   } catch (err) {
     document.getElementById("consentToggle").checked = Boolean(currentCase?.consentGiven);
-    showAlert(err?.message || "Failed to revoke access.");
+    showAlert(err?.message || "Could not update sharing setting.", "info");
   }
 }
 
 function renderConsentPanel(advocateName = null) {
   const toggle = document.getElementById("consentToggle");
   const statusBox = document.getElementById("consentStatusBox");
-  const auditEl = document.getElementById("consentAuditPreview");
-  const pill = document.getElementById("resConsentPill");
   if (!currentCase) return;
-
   toggle.checked = Boolean(currentCase.consentGiven);
-  if (pill) {
-    pill.textContent = currentCase.consentGiven ? "Consent Active (Shared)" : "Private (Not Shared)";
-    pill.className = currentCase.consentGiven ? "emerald-badge" : "navy-code-badge";
-  }
 
   if (currentCase.consentGiven) {
     statusBox.className = "consent-status granted";
     statusBox.innerHTML = `
-      <strong>Consent Granted</strong> — Case <code class="mono-code">${escapeHtml(currentCase.caseId)}</code> is active in <strong>Advocate Chamber OS (/chamber)</strong>${advocateName ? ` for <em>${escapeHtml(advocateName)}</em>` : ""}.
-      <div style="margin-top:6px;">Consent Token: <code class="mono-code">${escapeHtml(currentCase.consentToken)}</code></div>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input id="revokeReasonInput" type="text" class="text-input" style="flex:1;min-width:180px;padding:6px 10px;font-size:12px;" placeholder="Optional revocation reason..." />
-        <button type="button" id="revokeConsentBtn" class="btn btn-danger-solid" onclick="revokeAccessInstant()">Revoke Access</button>
+      <strong>Shared With Advocate Chamber</strong>${advocateName ? ` (${escapeHtml(advocateName)})` : ""} — Ref <code class="mono-code">${escapeHtml(currentCase.caseId)}</code>.
+      <div style="margin-top:8px;">
+        <button type="button" id="revokeConsentBtn" class="btn btn-danger-solid" onclick="revokeAccessInstant()">Stop Sharing Now</button>
       </div>
     `;
   } else {
     statusBox.className = "consent-status private";
-    statusBox.innerHTML = `
-      <strong>Private (Not Shared)</strong> — ${currentCase.consentRevokedAt ? `Access revoked at <code class="mono-code">${escapeHtml(currentCase.consentRevokedAt)}</code>.` : "Consent is OFF."} Case <code class="mono-code">${escapeHtml(currentCase.caseId)}</code> is excluded from Advocate Chamber OS (/chamber).
-    `;
+    statusBox.innerHTML = `<strong>Private on Your Device</strong> — Not shared with any chamber until you switch this on.`;
   }
-
-  const logs = Array.isArray(currentCase.auditLog) ? currentCase.auditLog : [];
-  auditEl.innerHTML = logs.slice(-5).reverse().map((l) => `
-    <div class="audit-row">
-      <code class="mono-code">${escapeHtml(l.timestamp)}</code> • <strong>${escapeHtml(l.action)}</strong> — ${escapeHtml(l.details)}
-    </div>
-  `).join("");
 }
 
 // ============================================================================
-// Desktop Right Drawers (Helplines & Get App — Zero Dark-Flash) & PWA
+// Desktop Right Drawers (Helplines & Get App)
 // ============================================================================
 function openSheet(drawerId) {
   document.getElementById(`${drawerId}Backdrop`)?.classList.remove("hidden");
@@ -1112,11 +1149,11 @@ function setHelplineCategory(catKey) {
 function renderHelplinePills() {
   const cats = [
     { key: "all", label: "All (19)" },
-    { key: "police", label: "Police & Rescue" },
+    { key: "rights", label: "Legal Aid & Women" },
     { key: "cyber", label: "Cyber & Fraud" },
-    { key: "rights", label: "Women, Child & Rights" },
-    { key: "ombudsman", label: "Ombudsman & Anti-Corruption" },
-    { key: "utilities", label: "Consumer & Utilities" }
+    { key: "police", label: "Police & Rescue" },
+    { key: "ombudsman", label: "Ombudsman" },
+    { key: "utilities", label: "Bills & Gas" }
   ];
   document.getElementById("helplineCategoryPills").innerHTML = cats.map((c) => `
     <button type="button" class="filter-pill ${c.key === activeHelplineCat ? "active" : ""}" data-cat="${escapeHtml(c.key)}" onclick="setHelplineCategory(this.dataset.cat)">${escapeHtml(c.label)}</button>
@@ -1132,7 +1169,7 @@ function renderHelplineDirectory() {
   });
 
   document.getElementById("helplineDirectoryCount").textContent =
-    `Showing ${filtered.length} of ${HELPLINES_DIRECTORY.length} verified Pakistani helplines`;
+    `Showing ${filtered.length} of ${HELPLINES_DIRECTORY.length} official helplines`;
 
   document.getElementById("helplinesDirectoryGrid").innerHTML = filtered.map((h) => `
     <article class="helpline-card">
@@ -1146,22 +1183,22 @@ function renderHelplineDirectory() {
       </div>
       <div>
         <div class="helpline-meta">
-          <span>Hours: ${escapeHtml(h.hours)}</span>
-          <span>Jurisdiction: ${escapeHtml(h.jurisdiction)}</span>
+          <span>${escapeHtml(h.hours)}</span>
+          <span>${escapeHtml(h.jurisdiction)}</span>
         </div>
-        <a href="tel:${escapeHtml(h.number.replace(/[^0-9+]/g, ""))}" class="btn btn-emerald full-width" style="margin-top:10px;">
+        <a href="tel:${escapeHtml(h.number.replace(/[^0-9+]/g, ""))}" class="btn btn-call-now full-width" style="margin-top:10px;">
           Call Now (${escapeHtml(h.number)})
         </a>
       </div>
     </article>
-  `).join("") || `<div class="empty-state"><h4>No Matching Helplines</h4><p>No helplines match "${escapeHtml(q)}".</p><button type="button" class="btn btn-secondary" onclick="document.getElementById('helplineSearchInput').value=''; setHelplineCategory('all');">Reset Search</button></div>`;
+  `).join("") || `<div class="empty-state"><h4>No Helplines Found</h4><p>No helplines match "${escapeHtml(q)}".</p><button type="button" class="btn btn-secondary" onclick="document.getElementById('helplineSearchInput').value=''; setHelplineCategory('all');">Show All</button></div>`;
 }
 
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   const s = document.getElementById("pwaInstallStatus");
-  if (s) s.textContent = "Ready for 1-tap PWA installation.";
+  if (s) s.textContent = "Ready to install on your phone or computer.";
 });
 
 async function triggerPWAInstall() {
@@ -1169,15 +1206,15 @@ async function triggerPWAInstall() {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     const res = await deferredInstallPrompt.userChoice;
-    s.textContent = res.outcome === "accepted" ? "HaqooqAI installed on your device." : "Installation cancelled.";
+    s.textContent = res.outcome === "accepted" ? "HaqooqAI installed on your home screen." : "Installation cancelled.";
     deferredInstallPrompt = null;
   } else {
-    s.textContent = "Use your browser menu (Share / ⋮) and choose 'Install App' or 'Add to Home Screen'.";
+    s.textContent = "Tap your browser menu (Share / ⋮) and select 'Add to Home Screen' or 'Install App'.";
   }
 }
 
 // ============================================================================
-// Interactive All-Pakistan Courts, FIA & Police Map
+// All-Pakistan Courts, FIA & Police Map
 // ============================================================================
 function initMap(lat, lng, zoom = 5) {
   if (typeof L === "undefined") return;
@@ -1192,7 +1229,7 @@ function initMap(lat, lng, zoom = 5) {
 }
 
 function createPinIcon(type) {
-  const color = type === "court" ? "#0F172A" : type === "legal" ? "#D97706" : "#B91C1C";
+  const color = type === "court" ? "#0F172A" : type === "legal" ? "#D97706" : "#047857";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 28 36"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 21 13 21s13-11.4 13-21C27 6.8 21.2 1 14 1z" fill="${color}" stroke="#ffffff" stroke-width="1.6"/><circle cx="14" cy="13.5" r="4.5" fill="#fff"/></svg>`;
   return L.divIcon({ className: "", html: svg, iconSize: [26, 34], iconAnchor: [13, 33], popupAnchor: [0, -30] });
 }
@@ -1232,7 +1269,7 @@ function showAllPakistanDirectory() {
   renderCityQuickButtons();
   initMap(PAKISTAN_CITIES.all.lat, PAKISTAN_CITIES.all.lng, 5);
   allLoadedPlaces = VERIFIED_DIRECTORY.map((d) => ({ ...d, distance: null }));
-  setMapStatus(`Showing ${allLoadedPlaces.length} verified Pakistani Courts & FIA/NCCIA Offices.`);
+  setMapStatus(`Showing ${allLoadedPlaces.length} major Courts & FIA Offices across Pakistan.`);
   renderFilteredMapPlaces(false);
 }
 
@@ -1250,7 +1287,7 @@ async function searchPakistanLocation(e) {
   e.preventDefault();
   const q = document.getElementById("locationSearchInput").value.trim();
   if (!q) return;
-  setMapStatus(`Searching OpenStreetMap for "${q}" in Pakistan...`);
+  setMapStatus(`Finding "${q}" in Pakistan...`);
   try {
     const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=pk&q=${encodeURIComponent(q)}&limit=1`);
     const data = await resp.json();
@@ -1259,7 +1296,7 @@ async function searchPakistanLocation(e) {
     renderCityQuickButtons();
     await loadLegalFacilitiesNear(parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name.split(",")[0], 13);
   } catch {
-    setMapStatus("Location lookup failed.");
+    setMapStatus("Could not search location right now.");
   }
 }
 
@@ -1269,7 +1306,7 @@ function findNearestByGPS(isAuto = false) {
     (pos) => {
       activeCityKey = "";
       renderCityQuickButtons();
-      loadLegalFacilitiesNear(pos.coords.latitude, pos.coords.longitude, "Your GPS Location", 13);
+      loadLegalFacilitiesNear(pos.coords.latitude, pos.coords.longitude, "Your Location", 13);
     },
     () => { if (!isAuto) setMapStatus("GPS unavailable. Select a city above."); },
     { enableHighAccuracy: true, timeout: 7000 }
@@ -1295,9 +1332,9 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
         let type = null;
         let badge = "";
         if (tags.amenity === "courthouse" || /\b(high court|supreme court|sessions|civil court|district court|judicial|katchery|tribunal|adalat)\b/i.test(txt)) {
-          type = "court"; badge = "Court / Tribunal";
+          type = "court"; badge = "Court";
         } else if (tags.office === "lawyer" || /\b(fia|nccia|cyber|bar|legal|ombudsman|advocate)\b/i.test(txt)) {
-          type = "legal"; badge = "FIA / Bar / Legal";
+          type = "legal"; badge = "FIA / Legal Aid";
         } else if (tags.amenity === "police" || /\b(police|thana)\b/i.test(txt)) {
           type = "police"; badge = "Police Station";
         }
@@ -1325,7 +1362,7 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
   });
   deduped.sort((a, b) => a.distance - b.distance);
   allLoadedPlaces = deduped;
-  setMapStatus(`Near ${label}: ${allLoadedPlaces.length} Courts, FIA/Bar Offices & Police Stations found.`);
+  setMapStatus(`Near ${label}: ${allLoadedPlaces.length} Courts, FIA Offices & Police Stations found.`);
   renderFilteredMapPlaces(true);
 }
 
@@ -1341,7 +1378,7 @@ function renderFilteredMapPlaces(shouldFit = true) {
   document.getElementById("nearbyList").innerHTML = list.slice(0, 40).map((p, idx) => {
     const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
     const marker = L.marker([p.lat, p.lng], { icon: createPinIcon(p.type) }).addTo(mapMarkersLayer);
-    marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/><small>${escapeHtml(p.badge)} • ${escapeHtml(p.address)}</small><br/><a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="color:#047857;font-weight:700;">Get Directions (Google Maps) &rarr;</a>`);
+    marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/><small>${escapeHtml(p.badge)} • ${escapeHtml(p.address)}</small><br/><a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="color:#047857;font-weight:700;">Get Directions &rarr;</a>`);
     markerRefsById[p.id] = marker;
     bounds.extend([p.lat, p.lng]);
 
@@ -1353,12 +1390,11 @@ function renderFilteredMapPlaces(shouldFit = true) {
         </div>
         <h4>${idx + 1}. ${escapeHtml(p.name)}</h4>
         <p>${escapeHtml(p.address)}</p>
-        <a href="${gmaps}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Get Directions &rarr;</a>
+        <a href="${gmaps}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Directions &rarr;</a>
       </div>`;
   }).join("") || `
     <div class="empty-state" style="padding:14px;">
-      <h4>No Locations Match Filter</h4>
-      <p>Switch back to All locations or select another city.</p>
+      <h4>No Offices Match Filter</h4>
       <button type="button" class="btn btn-secondary" onclick="setMapCategoryFilter('all')">Show All</button>
     </div>`;
 
@@ -1380,17 +1416,13 @@ function focusMapPlaceFromEl(el) {
 // ============================================================================
 document.addEventListener("DOMContentLoaded", () => {
   const today = new Date().toISOString().split("T")[0];
-  const appDate = document.getElementById("applicantDate");
   const incDate = document.getElementById("intakeIncidentDate");
-  const tlDate = document.getElementById("tlDateInput");
-  if (appDate) appDate.value = today;
   if (incDate) {
     incDate.max = today;
     incDate.value = today;
   }
-  if (tlDate) tlDate.value = today;
 
-  syncTimelineWithIncident();
+  loadSavedHistory();
   syncForumTagPreview();
   setLanguage("en");
   showAllPakistanDirectory();

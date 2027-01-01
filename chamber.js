@@ -1692,4 +1692,77 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+function getChamberNotesKey() {
+  return `hq_chamber_notes_${STATE.user?.chamberId || "default"}`;
+}
+
+function getChamberTargetKey() {
+  return `hq_chamber_target_${STATE.user?.chamberId || "default"}`;
+}
+
+function saveChamberNotes() {
+  const val = document.getElementById("chamberScratchpad")?.value || "";
+  localStorage.setItem(getChamberNotesKey(), val);
+  showBanner("Chamber notes saved locally.", "success");
+}
+
+function saveChamberTarget() {
+  const raw = Number(document.getElementById("chamberTargetInput")?.value || 0);
+  localStorage.setItem(getChamberTargetKey(), String(Math.max(0, Number.isFinite(raw) ? raw : 0)));
+  renderCurrentModule();
+  showBanner("Monthly collection target updated.", "success");
+}
+
+function openAddCaseModal() {
+  document.getElementById("addCaseError")?.classList.add("hidden");
+  document.getElementById("addCaseModalBackdrop")?.classList.remove("hidden");
+  document.getElementById("addCaseModal")?.classList.remove("hidden");
+  document.getElementById("newCaseTitle")?.focus();
+}
+
+function closeAddCaseModal() {
+  document.getElementById("addCaseModalBackdrop")?.classList.add("hidden");
+  document.getElementById("addCaseModal")?.classList.add("hidden");
+}
+
+async function submitAddChamberCase(e) {
+  e.preventDefault();
+  const errEl = document.getElementById("addCaseError");
+  const btn = document.getElementById("addCaseSubmitBtn");
+  errEl?.classList.add("hidden");
+  if (btn) btn.disabled = true;
+
+  try {
+    const data = await apiJson("/api/cases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "chamber",
+        caseId: document.getElementById("newCaseId")?.value.trim() || undefined,
+        title: document.getElementById("newCaseTitle")?.value.trim(),
+        practiceArea: document.getElementById("newCasePracticeArea")?.value,
+        courtRoom: document.getElementById("newCaseCourt")?.value.trim(),
+        status: document.getElementById("newCaseStatus")?.value,
+        hearingDate: document.getElementById("newCaseHearingDate")?.value || null,
+        nextAction: document.getElementById("newCaseNextAction")?.value.trim() || "Chamber Next Action"
+      })
+    });
+    if (data?.case?.caseId) STATE.selectedCaseId = data.case.caseId;
+    document.getElementById("newCaseId").value = "";
+    document.getElementById("newCaseTitle").value = "";
+    document.getElementById("newCaseCourt").value = "";
+    document.getElementById("newCaseHearingDate").value = "";
+    document.getElementById("newCaseNextAction").value = "";
+    closeAddCaseModal();
+    showBanner(`Chamber case '${data.case.caseId}' added to Active Docket.`, "success");
+    await syncAndCheckHealth();
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err?.message || "Could not create chamber case.";
+      errEl.classList.remove("hidden");
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 document.addEventListener("DOMContentLoaded", checkChamberSession);

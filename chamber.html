@@ -56,7 +56,7 @@
       </form>
 
       <div class="login-footer">
-        <a href="/" class="text-link">&larr; Return to Citizen Surface</a>
+       <span class="muted-xs">Standalone Chamber OS</span>
         <span class="mono muted-xs">HttpOnly HMAC Session</span>
       </div>
     </div>
@@ -143,7 +143,7 @@
       <div class="sidebar-footer">
         <div id="sidebarUserCard" class="sidebar-user"></div>
         <div class="sidebar-footer-actions">
-          <a href="/" class="sidebar-link">Citizen Surface</a>
+          <button type="button" class="sidebar-link" onclick="openAddCaseModal()">+ Add Case</button>
           <button type="button" class="sidebar-link danger" onclick="chamberLogout()">Sign Out</button>
         </div>
       </div>
@@ -209,6 +209,71 @@
     <div id="drawerBody" class="drawer-body"></div>
   </aside>
 
+  <!-- + Add Case Modal (Creates Chamber-Owned Matter Directly) -->
+  <div id="addCaseModalBackdrop" class="drawer-backdrop hidden" onclick="closeAddCaseModal()"></div>
+  <div id="addCaseModal" class="case-drawer hidden" role="dialog" aria-modal="true" aria-label="Add Chamber Case">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-meta mono">CHAMBER-OWNED MATTER</div>
+        <h2 class="drawer-title">+ Add Case to Active Docket</h2>
+      </div>
+      <button type="button" class="drawer-close" onclick="closeAddCaseModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div id="addCaseError" class="banner banner-error hidden"></div>
+      <form onsubmit="submitAddChamberCase(event)" class="form-stack">
+        <div class="form-grid">
+          <div class="field">
+            <label for="newCaseId">Case ID (optional — auto-generated if blank)</label>
+            <input id="newCaseId" type="text" placeholder="e.g. HYD-SC-2027-014" />
+          </div>
+          <div class="field">
+            <label for="newCasePracticeArea">Practice Area</label>
+            <select id="newCasePracticeArea">
+              <option value="civil">Civil / Commercial</option>
+              <option value="criminal_homicide">Criminal / Sessions</option>
+              <option value="land_encroachment">Land / Property</option>
+              <option value="family">Family Courts</option>
+              <option value="cyber_peca">Cyber / PECA 2016</option>
+              <option value="consumer_labour">Consumer / Labour</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="newCaseTitle">Matter Title <span style="color:var(--crimson);">*</span></label>
+          <input id="newCaseTitle" type="text" required placeholder="e.g. Ahmed vs. Raza — Suit for Possession &amp; Injunction" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="newCaseCourt">Court / Bench</label>
+            <input id="newCaseCourt" type="text" placeholder="e.g. Senior Civil Judge-I, Hyderabad" />
+          </div>
+          <div class="field">
+            <label for="newCaseStatus">Status</label>
+            <select id="newCaseStatus">
+              <option value="upcoming">Upcoming</option>
+              <option value="pending_intake">Pending Intake</option>
+              <option value="adjourned">Adjourned</option>
+              <option value="order_passed">Order Passed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newCaseHearingDate">Next Hearing Date</label>
+            <input id="newCaseHearingDate" type="date" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="newCaseNextAction">Chamber Next Action</label>
+          <input id="newCaseNextAction" type="text" placeholder="e.g. File vakalatnama &amp; interim stay application" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary" onclick="closeAddCaseModal()">Cancel</button>
+          <button type="submit" id="addCaseSubmitBtn" class="btn btn-primary">Create Chamber Case</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  
   <script src="./chamber.js"></script>
 </body>
 </html>

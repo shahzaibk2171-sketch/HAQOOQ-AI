@@ -35,9 +35,6 @@ module.exports = async function handler(req, res) {
       const chamberSession = getChamberSession(req);
       if (chamberSession) {
         if (!assertTenantAccess(record.chamberId, chamberSession, res)) return;
-        if (record.consentGiven !== true) {
-          return res.status(403).json({ error: "Citizen consent has been revoked or not granted.", code: "CONSENT_REQUIRED" });
-        }
         return res.status(200).json({
           case: evaluateCaseLimitation(record),
           limitationRules: getRulesForPracticeArea(record.practiceArea)
@@ -54,17 +51,16 @@ module.exports = async function handler(req, res) {
     if (!session) return;
 
     try {
-     const rawCases = (
-        await store.listConsentedCases({
-          chamberId: session.chamberId,
-          status: q.status || "",
-          practiceArea: q.practiceArea || "",
-        })
-      ).filter((c) => c && c.source === "chamber");
+      const rawCases = (await store.listConsentedCases({
+        chamberId: session.chamberId,
+        status: q.status || "",
+        practiceArea: q.practiceArea || ""
+      })).filter((c) => c && c.chamberId === session.chamberId && (c.source === "chamber" || c.consentGiven === true));
 
       const evaluated = rawCases.map((c) => evaluateCaseLimitation(c));
       const sortedRadar = sortCasesByLimitationRadar(evaluated);
       const cases = q.sort === "limitation" ? sortedRadar : evaluated;
+
       return res.status(200).json({
         cases,
         limitationRadar: sortedRadar.map((c) => ({
@@ -73,17 +69,17 @@ module.exports = async function handler(req, res) {
           issueSummary: c.analysis?.issue_summary || c.practiceArea,
           jurisdiction: c.jurisdiction,
           practiceArea: c.practiceArea,
-          status: c.hearingRadar.status,
-          hearingDate: c.hearingRadar.hearingDate,
-          nextDateReason: c.hearingRadar.nextDateReason,
-          adjournmentCount: c.hearingRadar.adjournmentCount,
-          interimOrderExpiry: c.hearingRadar.interimOrderExpiry,
-          statutoryDeadlineDate: c.hearingRadar.statutoryDeadlineDate,
-          nearestDeadlineDate: c.hearingRadar.nearestDeadlineDate,
-          deadlineType: c.hearingRadar.deadlineType,
-          daysRemaining: c.hearingRadar.daysRemaining,
-          urgencyStatus: c.hearingRadar.urgencyStatus,
-          limitationDisclaimer: c.hearingRadar.limitationDisclaimer
+          status: c.hearingRadar?.status,
+          hearingDate: c.hearingRadar?.hearingDate,
+          nextDateReason: c.hearingRadar?.nextDateReason,
+          adjournmentCount: c.hearingRadar?.adjournmentCount,
+          interimOrderExpiry: c.hearingRadar?.interimOrderExpiry,
+          statutoryDeadlineDate: c.hearingRadar?.statutoryDeadlineDate,
+          nearestDeadlineDate: c.hearingRadar?.nearestDeadlineDate,
+          deadlineType: c.hearingRadar?.deadlineType,
+          daysRemaining: c.hearingRadar?.daysRemaining,
+          urgencyStatus: c.hearingRadar?.urgencyStatus,
+          limitationDisclaimer: c.hearingRadar?.limitationDisclaimer
         })),
         chamberUser: {
           id: session.sub,
@@ -95,7 +91,7 @@ module.exports = async function handler(req, res) {
       });
     } catch (err) {
       logEvent("error", "cases_docket_error", { route: "/api/cases", chamberId: session.chamberId, errorCode: "DOCKET_LOAD_ERROR", err });
-      return res.status(500).json({ error: safePublicError(err, "Failed to load consented docket."), code: "DOCKET_LOAD_ERROR" });
+      return res.status(500).json({ error: safePublicError(err, "Failed to load chamber docket."), code: "DOCKET_LOAD_ERROR" });
     }
   }
 
@@ -107,26 +103,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: "Invalid JSON body.", code: "INVALID_JSON" });
     }
 
-    const built = buildNewCaseRecord(body);
-    if (!built.ok) return res.status(400).json({ error: built.error, code: "VALIDATION_ERROR" });
-
-    try {
-      const created = await store.createCase(evaluateCaseLimitation({ ...built.value, chamberId: null }));
-      return res.status(201).json({ case: created });
-    } catch (err) {
-      logEvent("error", "cases_create_error", { route: "/api/cases", errorCode: "CASE_CREATE_ERROR", err });
-      return res.status(500).json({ error: safePublicError(err, "Failed to persist case record."), code: "CASE_CREATE_ERROR" });
-    }
-  }
-
-  if (req.method === "PATCH") {
-    let body;
-    try {
-      body = parseBody(req);
-    } catch {
-      return res.status(400).json({ error: "Invalid JSON body.", code: "INVALID_JSON" });
-    }
-if (body?.source === "chamber") {
+    if (body?.source === "chamber") {
       const session = requireChamberRole(req, res, ["senior_advocate", "associate_advocate", "chamber_clerk"]);
       if (!session) return;
 
@@ -144,19 +121,19 @@ if (body?.source === "chamber") {
       const status = HEARING_STATUSES.includes(body?.status) ? body.status : "upcoming";
       const hearingDate = isIsoDateOrEmpty(body?.hearingDate) && body?.hearingDate ? String(body.hearingDate).slice(0, 10) : null;
       const courtRoom = String(body?.courtRoom || "").trim().slice(0, 120);
+
       const builtChamber = buildNewCaseRecord({
-        jurisdiction: {
-          province: body?.province || "Sindh",
-          district: body?.district || "Hyderabad",
-          city: body?.district || "Hyderabad",
-          tehsilOrArea: body?.area || ""
-        },
+        province: body?.province || "Sindh",
+        district: body?.district || "Hyderabad",
+        city: body?.district || "Hyderabad",
+        tehsilOrArea: body?.area || "",
         practiceArea: body?.practiceArea || "civil",
         incidentDate: isIsoDateOrEmpty(body?.incidentDate) && body?.incidentDate ? String(body.incidentDate).slice(0, 10) : now.slice(0, 10),
         narrative: String(body?.narrative || `${title}${courtRoom ? ` — ${courtRoom}` : ""}`).padEnd(10, " "),
         attachments: [],
         analysis: { issue_summary: title, applicable_laws: [], recommended_forum: courtRoom, step_by_step_action: [], draft_application: "" }
       });
+
       if (!builtChamber.ok) {
         return res.status(400).json({ error: builtChamber.error, code: "VALIDATION_ERROR" });
       }
@@ -195,6 +172,27 @@ if (body?.source === "chamber") {
         return res.status(500).json({ error: safePublicError(err, "Failed to create chamber case."), code: "CASE_CREATE_ERROR" });
       }
     }
+
+    const built = buildNewCaseRecord(body);
+    if (!built.ok) return res.status(400).json({ error: built.error, code: "VALIDATION_ERROR" });
+
+    try {
+      const created = await store.createCase(evaluateCaseLimitation({ ...built.value, chamberId: null }));
+      return res.status(201).json({ case: created });
+    } catch (err) {
+      logEvent("error", "cases_create_error", { route: "/api/cases", errorCode: "CASE_CREATE_ERROR", err });
+      return res.status(500).json({ error: safePublicError(err, "Failed to persist case record."), code: "CASE_CREATE_ERROR" });
+    }
+  }
+
+  if (req.method === "PATCH") {
+    let body;
+    try {
+      body = parseBody(req);
+    } catch {
+      return res.status(400).json({ error: "Invalid JSON body.", code: "INVALID_JSON" });
+    }
+
     const caseId = String(body?.caseId || "").trim();
     const action = String(body?.action || "").trim();
     if (!caseId || !action) return res.status(400).json({ error: "caseId and action are required.", code: "VALIDATION_ERROR" });
@@ -245,9 +243,9 @@ if (body?.source === "chamber") {
             assignedAdvocateId: advocateId || existing.assignedAdvocateId,
             hearingRadar: {
               ...existing.hearingRadar,
-              nextAction: existing.hearingRadar.status === "pending_intake"
-                ? "Ready for Advocate conflict gate & statutory verification."
-                : existing.hearingRadar.nextAction
+              nextAction: existing.hearingRadar?.status === "pending_intake"
+                ? "Ready for Advocate review."
+                : existing.hearingRadar?.nextAction
             },
             auditLog: [
               ...(existing.auditLog || []),
@@ -289,9 +287,6 @@ if (body?.source === "chamber") {
         const updated = await store.updateCase(caseId, (existing) => {
           if (!assertTenantAccess(existing.chamberId, session)) {
             throw Object.assign(new Error("Tenant isolation violation: case belongs to another chamber."), { statusCode: 403 });
-          }
-          if (existing.consentGiven !== true) {
-            throw Object.assign(new Error("Cannot update hearing on revoked or non-consented case."), { statusCode: 403 });
           }
           const now = new Date().toISOString();
           const prevHr = existing.hearingRadar || {};
@@ -358,76 +353,6 @@ if (body?.source === "chamber") {
       } catch (err) {
         logEvent("error", "hearing_update_error", { route: "/api/cases", chamberId: session.chamberId, errorCode: "HEARING_UPDATE_ERROR", err });
         return res.status(err.statusCode || 500).json({ error: safePublicError(err, "Hearing update failed."), code: "HEARING_UPDATE_ERROR" });
-      }
-    }
-
-    if (action === "verify_sections") {
-      const session = requireChamberRole(req, res, ["senior_advocate", "associate_advocate"]);
-      if (!session) return;
-
-      const verifications = Array.isArray(body?.verifications) ? body.verifications : [];
-      const overrideNotes = String(body?.overrideNotes || "").trim();
-      const approvedDraft = typeof body?.approvedDraft === "string" ? body.approvedDraft.trim() : null;
-
-      try {
-        const updated = await store.updateCase(caseId, (existing) => {
-          if (!assertTenantAccess(existing.chamberId, session)) {
-            throw Object.assign(new Error("Tenant isolation violation: case belongs to another chamber."), { statusCode: 403 });
-          }
-          if (existing.consentGiven !== true) {
-            throw Object.assign(new Error("Cannot verify revoked or non-consented case."), { statusCode: 403 });
-          }
-          const laws = Array.isArray(existing.analysis?.applicable_laws)
-            ? existing.analysis.applicable_laws.map((law, idx) => {
-                const match = verifications.find((v) => v.sectionId === law.sectionId || v.index === idx);
-                return {
-                  ...law,
-                  verifiedByLawyer: match ? Boolean(match.verifiedByLawyer) : Boolean(law.verifiedByLawyer),
-                  verificationNote: match ? String(match.verificationNote || "").trim() : (law.verificationNote || "")
-                };
-              })
-            : [];
-
-          const allChecked = laws.length > 0 && laws.every((l) => l.verifiedByLawyer === true);
-          if (!allChecked && !overrideNotes) {
-            throw Object.assign(new Error("All AI candidate sections must be checked, or provide override notes."), { statusCode: 400 });
-          }
-
-          const now = new Date().toISOString();
-          return {
-            ...existing,
-            updatedAt: now,
-            analysis: {
-              ...existing.analysis,
-              applicable_laws: laws,
-              draft_application: approvedDraft || existing.analysis?.draft_application || ""
-            },
-            lawyerVerification: {
-              verified: true,
-              overriddenBy: `${session.name} (${session.barLicenseNo})`,
-              overrideRole: session.role,
-              overrideNotes: overrideNotes || "All candidate statutory sections manually verified.",
-              verifiedAt: now,
-              approvedDraft: approvedDraft || existing.analysis?.draft_application || ""
-            },
-            auditLog: [
-              ...(existing.auditLog || []),
-              createAuditEntry({
-                actor: session.email,
-                actorRole: session.role,
-                action: "LAWYER_VERIFICATION_OVERRIDE",
-                details: `Sections verified/overridden by ${session.name} (${session.role}, chamber=${session.chamberId}).`,
-                consentTokenSnapshot: existing.consentToken
-              })
-            ]
-          };
-        });
-
-        if (!updated) return res.status(404).json({ error: "Case not found.", code: "CASE_NOT_FOUND" });
-        return res.status(200).json({ case: updated });
-      } catch (err) {
-        logEvent("error", "verify_sections_error", { route: "/api/cases", chamberId: session.chamberId, errorCode: "VERIFICATION_ERROR", err });
-        return res.status(err.statusCode || 500).json({ error: safePublicError(err, "Verification failed."), code: "VERIFICATION_ERROR" });
       }
     }
 

@@ -28,10 +28,10 @@ const ALLOWED_VAULT_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
 
 const MODULE_META = {
   overview: { title: "Overview", sub: "Chamber KPIs, Today's Cause List & urgent limitation radar", cta: "Sync Docket" },
-  docket: { title: "Active Docket", sub: "Consented matters filtered by court, practice area & status", cta: "Open Cause List" },
+  docket: { title: "Active Docket", sub: "Chamber matters filtered by court, practice area & status", cta: "Open Cause List" },
   hearings: { title: "Cause List & Hearings", sub: "Courtrooms, benches, adjournments & next-date orders", cta: "Log Hearing Update" },
-  limitation: { title: "Limitation Radar", sub: "Statutory filing windows, interim stay/bail expiry & verification", cta: "Verify Selected Case" },
-  conflicts: { title: "Conflict & Consent Gate", sub: "Party/CNIC-hash screening, opt-in consent tokens & audit trail", cta: "Run Conflict Check" },
+  limitation: { title: "Limitation Radar", sub: "Statutory filing windows & interim stay/bail expiry", cta: "Open Cause List" },
+  conflicts: { title: "Conflict Gate & Audit", sub: "Party/CNIC-hash screening & chamber audit trail", cta: "Run Conflict Check" },
   evidence: { title: "Evidence Vault", sub: "SHA-256 chain-of-custody seals & integrity verification", cta: "Seal Evidence" },
   billing: { title: "Billing & Retainers", sub: "Tenant-isolated counsel fee ledger, installments & receipts", cta: "Export Billing CSV" },
   tasks: { title: "Team Tasks", sub: "Associates & clerks workflow queue with due dates", cta: "+ New Chamber Task" },
@@ -316,7 +316,7 @@ function triggerPrimaryCta() {
   if (m === "overview") return syncAndCheckHealth();
   if (m === "docket") return navigateModule("hearings");
   if (m === "hearings") return document.getElementById("hearingFormAnchor")?.scrollIntoView({ behavior: "smooth" });
-  if (m === "limitation") return document.getElementById("limVerifyBtn")?.click() || navigateModule("docket");
+  if (m === "limitation") return navigateModule("docket");
   if (m === "conflicts") return document.getElementById("cgRunCheckBtn")?.click();
   if (m === "evidence") return document.getElementById("evUploadInput")?.click();
   if (m === "billing") return exportChamberBackup("csv");
@@ -434,7 +434,7 @@ function renderOverview(vp) {
   vp.innerHTML = `
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">Active Consented Docket</div>
+        <div class="kpi-label">Active Chamber Docket</div>
         <div class="kpi-val tabular">${filtered.length}</div>
         <div class="kpi-meta">Tenant: <span class="mono">${esc(STATE.user?.chamberId)}</span></div>
       </div>
@@ -482,7 +482,7 @@ function renderOverview(vp) {
           ` : `
             <div class="empty-state">
               <h4>No Hearings Scheduled Yet</h4>
-              <p>Consented cases appear in your Cause List once an advocate assigns a hearing date and courtroom.</p>
+              <p>Chamber matters appear in your Cause List once an advocate assigns a hearing date and courtroom.</p>
               <button type="button" class="btn btn-primary btn-sm" onclick="navigateModule('hearings')">Schedule First Hearing</button>
             </div>
           `}
@@ -515,8 +515,8 @@ function renderOverview(vp) {
           ` : `
             <div class="empty-state">
               <h4>No Critical or Upcoming Expiries</h4>
-              <p>All active consented matters are currently beyond the 14-day alert window, or no statutory deadlines are active yet.</p>
-              <a href="/" class="btn btn-secondary btn-sm">Open Citizen Intake (/)</a>
+              <p>All active chamber matters are currently beyond the 14-day alert window, or no statutory deadlines are active yet.</p>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="navigateModule('docket')">Open Active Docket</button>
             </div>
           `}
 
@@ -550,7 +550,7 @@ function renderActiveDocket(vp) {
         <div class="pill-row">
           ${statuses.map((s) => `<button type="button" class="filter-pill ${STATE.docketStatusFilter === s.k ? "active" : ""}" data-status="${esc(s.k)}" onclick="setDocketStatusFilter(this.dataset.status)">${esc(s.l)}</button>`).join("")}
         </div>
-        <span class="muted-xs tabular">${filtered.length} of ${STATE.cases.length} consented briefs</span>
+        <span class="muted-xs tabular">${filtered.length} of ${STATE.cases.length} chamber matters</span>
       </div>
 
       <div class="panel-body">
@@ -564,7 +564,6 @@ function renderActiveDocket(vp) {
                   <th>Practice Area</th>
                   <th>Hearing / Status</th>
                   <th>Conflict Gate</th>
-                  <th>Verification</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -572,14 +571,13 @@ function renderActiveDocket(vp) {
                 ${filtered.map((c) => `
                   <tr class="row-clickable" data-case-id="${esc(c.caseId)}" onclick="openCaseDrawer(this.dataset.caseId)">
                     <td class="mono tabular"><strong>${esc(c.caseId)}</strong><br/><span class="muted-xs">${esc(c.incidentDate)}</span></td>
-                    <td><strong>${esc(c.analysis?.issue_summary || "Consented Matter")}</strong><br/><span class="muted-xs">${esc(c.jurisdiction?.tehsilOrArea ? `${c.jurisdiction.tehsilOrArea}, ` : "")}${esc(c.jurisdiction?.district)}, ${esc(c.jurisdiction?.province)}</span></td>
+                    <td><strong>${esc(c.analysis?.issue_summary || "Chamber Matter")}</strong><br/><span class="muted-xs">${esc(c.jurisdiction?.tehsilOrArea ? `${c.jurisdiction.tehsilOrArea}, ` : "")}${esc(c.jurisdiction?.district)}, ${esc(c.jurisdiction?.province)}</span></td>
                     <td><span class="badge badge-slate">${esc(c.practiceArea)}</span></td>
                     <td>
                       <span class="${statusBadge(c.hearingRadar?.status)}">${esc(c.hearingRadar?.status || "pending_intake")}</span><br/>
                       <span class="muted-xs tabular">${esc(getCaseDisplayDate(c) || "No date")}</span>
                     </td>
                     <td><span class="${c.conflictGate?.status === "CLEAR" || c.conflictGate?.status === "OVERRIDDEN" ? "badge badge-emerald" : c.conflictGate?.status ? "badge badge-gold" : "badge badge-slate"}">${esc(c.conflictGate?.status || "UNCHECKED")}</span></td>
-                    <td><span class="${c.lawyerVerification?.verified ? "badge badge-emerald" : "badge badge-gold"}">${c.lawyerVerification?.verified ? "Verified" : "Pending Override"}</span></td>
                     <td><button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(c.caseId)}" onclick="event.stopPropagation(); openCaseDrawer(this.dataset.caseId)">Open Drawer</button></td>
                   </tr>
                 `).join("")}
@@ -588,11 +586,10 @@ function renderActiveDocket(vp) {
           </div>
         ` : `
           <div class="empty-state">
-            <h4>No Consented Cases Match Current View</h4>
-            <p>Cases only sync into Chamber OS when a citizen completes intake on <code class="mono">/</code> and explicitly grants brief-sharing consent for <code class="mono">${esc(STATE.user?.chamberId)}</code>.</p>
+            <h4>No Chamber Matters Match Current View</h4>
+            <p>No active matters match your current search or filter criteria for <code class="mono">${esc(STATE.user?.chamberId)}</code>.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Reset Filters</button>
-              <a href="/" class="btn btn-primary btn-sm">Open Citizen Intake Link (/)</a>
             </div>
           </div>
         `}
@@ -618,7 +615,7 @@ function renderHearingsModule(vp) {
       <div class="panel"><div class="panel-body">
         <div class="empty-state">
           <h4>Cause List is Empty</h4>
-          <p>No consented briefs match your current filter. Grant consent on a citizen brief or clear search filters to schedule courtrooms and hearing dates.</p>
+          <p>No chamber matters match your current filter. Clear search filters to schedule courtrooms and hearing dates.</p>
           <button type="button" class="btn btn-secondary btn-sm" onclick="resetGlobalFilters()">Clear Filters</button>
         </div>
       </div></div>
@@ -712,7 +709,7 @@ function renderHearingsModule(vp) {
 }
 
 // ============================================================================
-// 4. LIMITATION RADAR MODULE (Statutory Countdowns + Filing Verification)
+// 4. LIMITATION RADAR MODULE (Statutory Countdowns & Expiry Dates)
 // ============================================================================
 function renderLimitationModule(vp) {
   const tier = STATE.limitationTierFilter;
@@ -725,8 +722,6 @@ function renderLimitationModule(vp) {
   });
 
   const c = getSelectedCase();
-  const isClerk = STATE.user?.role === "chamber_clerk";
-  const laws = Array.isArray(c?.analysis?.applicable_laws) ? c.analysis.applicable_laws : [];
 
   vp.innerHTML = `
     <div class="panel">
@@ -752,7 +747,7 @@ function renderLimitationModule(vp) {
                     <td>${esc(r.deadlineType)}</td>
                     <td class="mono tabular">${esc(r.nearestDeadlineDate || "—")}</td>
                     <td class="mono tabular">${esc(r.interimOrderExpiry || "—")}</td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(r.caseId)}" onclick="selectCaseFromModule(this.dataset.caseId)">Verify Sections</button></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" data-case-id="${esc(r.caseId)}" onclick="selectCaseFromModule(this.dataset.caseId)">Manage Dates</button></td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -771,7 +766,7 @@ function renderLimitationModule(vp) {
     ${c ? `
       <div class="panel">
         <div class="panel-head">
-          <h3 class="panel-title">Filing Checklist &amp; Statutory Verification — ${esc(c.caseId)}</h3>
+          <h3 class="panel-title">Expiry &amp; Interim Order Dates — ${esc(c.caseId)}</h3>
           ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
         </div>
         <div class="panel-body">
@@ -782,30 +777,6 @@ function renderLimitationModule(vp) {
               <button type="button" class="btn btn-secondary btn-block" onclick="saveLimitationDates('${esc(c.caseId)}')">Update Expiry Dates</button>
             </div>
           </div>
-
-          <div class="list-stack">
-            ${laws.map((l, idx) => `
-              <div class="item-card">
-                <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer;">
-                  <input type="checkbox" class="lim-chk" data-index="${idx}" data-section-id="${esc(l.sectionId || `SEC-${idx + 1}`)}" ${l.verifiedByLawyer ? "checked" : ""} ${isClerk ? "disabled" : ""} style="margin-top:3px;" />
-                  <span>
-                    <strong class="mono">${esc(l.code)}</strong> — ${esc(l.title)}<br/>
-                    <span class="muted-xs">${esc(l.explanation)}</span>
-                  </span>
-                </label>
-                <input type="text" class="lim-note input-sm" value="${esc(l.verificationNote || "")}" placeholder="Bare Act citation / verification note..." ${isClerk ? "disabled" : ""} />
-              </div>
-            `).join("")}
-          </div>
-
-          <div class="field">
-            <label for="limOverrideNotes">Mandatory Lawyer Override Notes</label>
-            <textarea id="limOverrideNotes" rows="2" ${isClerk ? "disabled" : ""} placeholder="Confirm statutory applicability prior to filing...">${esc(c.lawyerVerification?.overrideNotes || "")}</textarea>
-          </div>
-          ${isClerk
-            ? `<div class="banner banner-warn">RBAC: Chamber Clerk cannot perform statutory sign-off.</div>`
-            : `<button type="button" id="limVerifyBtn" class="btn btn-primary" onclick="submitStatuteVerification('${esc(c.caseId)}')">Approve &amp; Verify for Filing</button>`
-          }
         </div>
       </div>
     ` : ""}
@@ -818,12 +789,12 @@ function setLimTier(t) {
 }
 
 // ============================================================================
-// 5. CONFLICT & CONSENT GATE MODULE
+// 5. CONFLICT GATE & AUDIT MODULE
 // ============================================================================
 function renderConflictsModule(vp) {
   const c = getSelectedCase();
   if (!c) {
-    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Consented Cases for Screening</h4><p>Once a citizen grants consent on <code class="mono">/</code>, run party and CNIC-hash conflict checks here before accepting into active representation.</p><a href="/" class="btn btn-primary btn-sm">Open Citizen Surface</a></div></div></div>`;
+    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Chamber Matters for Screening</h4><p>Select an active chamber matter to run party and CNIC-hash conflict checks before accepting into active representation.</p></div></div></div>`;
     return;
   }
 
@@ -835,16 +806,16 @@ function renderConflictsModule(vp) {
     <div class="split-grid">
       <div class="panel">
         <div class="panel-head">
-          <h3 class="panel-title">Conflict-of-Interest &amp; Consent Screening</h3>
+          <h3 class="panel-title">Conflict-of-Interest Screening</h3>
           ${caseSelectorHtml(c.caseId, "selectCaseFromModule")}
         </div>
         <div class="panel-body">
           <div class="item-card">
             <div class="item-card-row">
-              <strong>Opt-In Consent Status</strong>
-              <span class="badge badge-emerald">ACTIVE • ${esc(c.consentToken)}</span>
+              <strong>Chamber Matter Reference</strong>
+              <span class="badge badge-navy mono">${esc(c.caseId)}</span>
             </div>
-            <div class="muted-xs">Granted at: ${esc(c.consentGrantedAt || c.createdAt)} • Chamber: ${esc(c.chamberId || STATE.user?.chamberId)}</div>
+            <div class="muted-xs">Recorded at: ${esc(c.createdAt)} • Chamber: ${esc(c.chamberId || STATE.user?.chamberId)}</div>
           </div>
 
           <div class="item-card">
@@ -873,7 +844,7 @@ function renderConflictsModule(vp) {
       </div>
 
       <div class="panel">
-        <div class="panel-head"><h3 class="panel-title">Immutable Consent &amp; Conflict Audit Log (${logs.length})</h3></div>
+        <div class="panel-head"><h3 class="panel-title">Immutable Chamber Audit Log (${logs.length})</h3></div>
         <div class="panel-body">
           <div class="list-stack" style="max-height:460px;overflow-y:auto;">
             ${logs.slice().reverse().map((l) => `
@@ -899,7 +870,7 @@ function renderConflictsModule(vp) {
 function renderEvidenceModule(vp) {
   const c = getSelectedCase();
   if (!c) {
-    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Active Case for Evidence Vault</h4><p>Select or receive a consented brief before sealing PDF/image evidence hashes.</p></div></div></div>`;
+    vp.innerHTML = `<div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Active Matter for Evidence Vault</h4><p>Select an active chamber matter before sealing PDF/image evidence hashes.</p></div></div></div>`;
     return;
   }
 
@@ -971,7 +942,7 @@ function renderBillingModule(vp) {
 
   vp.innerHTML = `
     <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Total Receivables</div><div class="kpi-val tabular">${esc(fmtPkr(s.totalReceivablesPKR))}</div><div class="kpi-meta">Across consented chamber cases</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Receivables</div><div class="kpi-val tabular">${esc(fmtPkr(s.totalReceivablesPKR))}</div><div class="kpi-meta">Across active chamber matters</div></div>
       <div class="kpi-card"><div class="kpi-label">Collected This Month</div><div class="kpi-val tabular">${esc(fmtPkr(s.collectedThisMonthPKR))}</div><div class="kpi-meta">Settled paid installments</div></div>
       <div class="kpi-card"><div class="kpi-label">Overdue Installments</div><div class="kpi-val tabular">${s.overdueCount || 0}</div><div class="kpi-meta">Past due date &amp; pending</div></div>
       <div class="kpi-card">
@@ -1068,7 +1039,7 @@ function renderBillingModule(vp) {
         </div>
       </div>
     ` : `
-      <div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Consented Cases for Billing</h4><p>Billing ledgers are isolated per consented case inside your chamber.</p></div></div></div>
+      <div class="panel"><div class="panel-body"><div class="empty-state"><h4>No Chamber Matters for Billing</h4><p>Billing ledgers are isolated per matter inside your chamber.</p></div></div></div>
     `}
   `;
 }
@@ -1091,7 +1062,7 @@ function renderTasksModule(vp) {
           <form onsubmit="submitNewTask(event)" class="form-stack">
             <div class="field"><label for="tskTitle">Task Title</label><input id="tskTitle" type="text" required placeholder="e.g. Collect certified copy of order" /></div>
             <div class="field">
-              <label for="tskCaseId">Linked Consented Case (Optional)</label>
+              <label for="tskCaseId">Linked Chamber Matter (Optional)</label>
               <select id="tskCaseId"><option value="">General Chamber Task</option>${STATE.cases.map((c) => `<option value="${esc(c.caseId)}">${esc(c.caseId)} — ${esc((c.analysis?.issue_summary || "").slice(0, 40))}</option>`).join("")}</select>
             </div>
             <div class="form-grid">
@@ -1305,7 +1276,7 @@ function renderDrawerBody(caseId) {
   if (!c) return closeCaseDrawer();
 
   document.getElementById("drawerCaseMeta").textContent = `${c.caseId} • ${c.jurisdiction?.district}, ${c.jurisdiction?.province} • ${c.practiceArea}`;
-  document.getElementById("drawerCaseTitle").textContent = c.analysis?.issue_summary || "Consented Matter";
+  document.getElementById("drawerCaseTitle").textContent = c.analysis?.issue_summary || "Chamber Matter";
 
   const tab = STATE.drawerTab;
   const hr = c.hearingRadar || {};
@@ -1315,14 +1286,14 @@ function renderDrawerBody(caseId) {
   let content = "";
   if (tab === "brief") {
     content = `
-      <div class="item-card"><strong>Citizen Narrative</strong><p style="margin:4px 0 0;font-size:13px;">${esc(c.narrative)}</p></div>
+      <div class="item-card"><strong>Matter Narrative</strong><p style="margin:4px 0 0;font-size:13px;">${esc(c.narrative)}</p></div>
       <div class="item-card">
         <strong>AI Candidate Provisions (${laws.length})</strong>
         ${laws.map((l) => `<div style="font-size:12.5px;border-top:1px solid var(--border);padding-top:6px;"><span class="mono"><strong>${esc(l.code)}</strong></span> — ${esc(l.title)}</div>`).join("")}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" onclick="closeCaseDrawer(); navigateModule('hearings')">Update Hearing</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCaseDrawer(); navigateModule('limitation')">Verify Statutes</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCaseDrawer(); navigateModule('limitation')">Limitation Radar</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="closeCaseDrawer(); navigateModule('billing')">Open Fee Ledger</button>
       </div>
     `;
@@ -1431,33 +1402,6 @@ async function saveLimitationDates(caseId) {
       })
     });
     showBanner("Limitation & interim expiry dates updated.", "success");
-    await syncAndCheckHealth();
-  } catch (err) {
-    if (!err.isAuth) showBanner(err.message);
-  }
-}
-
-async function submitStatuteVerification(caseId) {
-  const chks = Array.from(document.querySelectorAll(".lim-chk"));
-  const notes = Array.from(document.querySelectorAll(".lim-note"));
-  const verifications = chks.map((el, idx) => ({
-    index: idx,
-    sectionId: el.dataset.sectionId,
-    verifiedByLawyer: el.checked,
-    verificationNote: notes[idx]?.value || ""
-  }));
-  try {
-    await apiJson("/api/cases", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        caseId,
-        action: "verify_sections",
-        verifications,
-        overrideNotes: document.getElementById("limOverrideNotes").value.trim()
-      })
-    });
-    showBanner("Statutory sections verified & lawyer override logged.", "success");
     await syncAndCheckHealth();
   } catch (err) {
     if (!err.isAuth) showBanner(err.message);

@@ -6,6 +6,7 @@ const SAVED_CASES_STORAGE_KEY = "haqooq_citizen_saved_cases_v1";
 let currentLang = "en";
 let currentCase = null;
 let currentAnalysis = null;
+let timelineEntries = [];
 let localPreviewFiles = [];
 let sealedEvidenceList = [];
 let savedHistory = [];
@@ -201,6 +202,7 @@ function maskSensitivePii(text) {
 function showAlert(message, type = "info", extraHtml = "") {
   const banner = document.getElementById("alertBanner");
   const box = document.getElementById("alertBox");
+  if (!banner || !box) return;
   box.className = type === "info" ? "alert-box info" : "alert-box";
   box.innerHTML = `
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -247,30 +249,20 @@ function setLanguage(lang) {
   document.getElementById("langUrBtn")?.classList.toggle("active", currentLang === "roman_urdu");
 
   const isUr = currentLang === "roman_urdu";
-  const heroTitleEl = document.getElementById("heroTitle");
-  if (heroTitleEl) heroTitleEl.textContent = isUr
-    ? "Apna Masla Samjhein aur Tayyar Darkhwast Hasil Karein"
-    : "Simple Legal Help & Ready Complaint in One Step";
-
-  const heroSubEl = document.getElementById("heroSubtitle");
-  if (heroSubEl) heroSubEl.textContent = isUr
-    ? "Aam Roman Urdu ya English mein batayein ke kya hua. Hum asaan alfaz mein qanoon samjhayenge aur aap ki Complaint PDF aur Gmail draft khud tayyar kar denge."
-    : "Tell us what happened in everyday English or Roman Urdu. Get a clear explanation, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.";
-
-  const narrativeLblEl = document.getElementById("narrativeLabel");
-  if (narrativeLblEl) narrativeLblEl.innerHTML = isUr
-    ? `Apne alfaz mein batayein ke kya hua <span class="req">*</span>`
-    : `Tell us what happened in plain words <span class="req">*</span>`;
-
-  const analyzeBtnTextEl = document.getElementById("analyzeBtnText");
-  if (analyzeBtnTextEl) analyzeBtnTextEl.textContent = isUr
-    ? "Masla Samjhein aur PDF Tayyar Karein"
-    : "Explain My Situation & Prepare PDF";
-
   const setIfExists = (id, text) => {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
   };
+  const setHtmlIfExists = (id, html) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+
+  setIfExists("heroTitle", isUr ? "Apna Masla Samjhein aur Tayyar Darkhwast Hasil Karein" : "Simple Legal Help & Ready Complaint in One Step");
+  setIfExists("heroSubtitle", isUr ? "Aam Roman Urdu ya English mein batayein ke kya hua. Hum asaan alfaz mein qanoon samjhayenge aur aap ki Complaint PDF aur Gmail draft khud tayyar kar denge." : "Tell us what happened in everyday English or Roman Urdu. Get a clear explanation, a ready-to-download Complaint PDF, a pre-filled Gmail draft, and direct Call Now numbers.");
+  setHtmlIfExists("narrativeLabel", isUr ? `Apne alfaz mein batayein ke kya hua <span class="req">*</span>` : `Tell us what happened in plain words <span class="req">*</span>`);
+  setIfExists("analyzeBtnText", isUr ? "Masla Samjhein aur PDF Tayyar Karein" : "Explain My Situation & Prepare PDF");
+
   setIfExists("lblNextSummary", isUr ? "Aagay Kya Karna Hai (Asaan Alfaz Mein)" : "What To Do Next (Plain Summary)");
   setIfExists("lblBailStatus", isUr ? "Zamanat (Bail Status)" : "Bail Status");
   setIfExists("lblRelevantOffice", isUr ? "Mutalliqa Daftar / Adalat" : "Relevant Office / Court");
@@ -285,7 +277,9 @@ function setLanguage(lang) {
 }
 
 function renderScenarioChips() {
-  document.getElementById("chipsContainer").innerHTML = QUICK_SCENARIOS.map(
+  const container = document.getElementById("chipsContainer");
+  if (!container) return;
+  container.innerHTML = QUICK_SCENARIOS.map(
     (item, idx) => `<button type="button" class="chip-btn" data-idx="${idx}" onclick="selectScenario(Number(this.dataset.idx))">${escapeHtml(item.label)}</button>`
   ).join("");
 }
@@ -294,24 +288,35 @@ function selectScenario(idx) {
   const item = QUICK_SCENARIOS[idx];
   if (!item) return;
   switchCitizenTab("intake");
-  document.getElementById("intakeProvince").value = item.province;
-  document.getElementById("intakeDistrict").value = item.district;
-  document.getElementById("intakeArea").value = item.area;
-  document.getElementById("opposingPartyInput").value = item.opposing;
-  document.getElementById("intakeReliefInput").value = item.relief;
-  document.getElementById("intakePracticeArea").value = item.practiceArea;
-  document.getElementById("issueInput").value = currentLang === "roman_urdu" ? item.roman_urdu : item.en;
+  const provEl = document.getElementById("intakeProvince");
+  const distEl = document.getElementById("intakeDistrict");
+  const areaEl = document.getElementById("intakeArea");
+  const oppEl = document.getElementById("opposingPartyInput");
+  const relEl = document.getElementById("intakeReliefInput");
+  const praEl = document.getElementById("intakePracticeArea");
+  const issEl = document.getElementById("issueInput");
+
+  if (provEl) provEl.value = item.province;
+  if (distEl) distEl.value = item.district;
+  if (areaEl) areaEl.value = item.area;
+  if (oppEl) oppEl.value = item.opposing;
+  if (relEl) relEl.value = item.relief;
+  if (praEl) praEl.value = item.practiceArea;
+  if (issEl) {
+    issEl.value = currentLang === "roman_urdu" ? item.roman_urdu : item.en;
+    issEl.focus();
+  }
   clearFieldError("errDistrict");
   clearFieldError("errNarrative");
   syncForumTagPreview();
-  document.getElementById("issueInput").focus();
 }
 
 function syncForumTagPreview() {
-  const prov = document.getElementById("intakeProvince").value.trim();
-  const dist = document.getElementById("intakeDistrict").value.trim() || "District";
-  const area = document.getElementById("intakeArea").value.trim();
-  document.getElementById("liveForumTag").textContent = [area, dist, prov].filter(Boolean).join(", ");
+  const prov = document.getElementById("intakeProvince")?.value.trim() || "";
+  const dist = document.getElementById("intakeDistrict")?.value.trim() || "District";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
+  const tag = document.getElementById("liveForumTag");
+  if (tag) tag.textContent = [area, dist, prov].filter(Boolean).join(", ");
 }
 
 function updateDynamicCallNowButtons(practiceArea) {
@@ -342,14 +347,14 @@ async function analyzeIssue() {
   clearFieldError("errIncidentDate");
   clearFieldError("errNarrative");
 
-  const province = document.getElementById("intakeProvince").value.trim();
-  const district = document.getElementById("intakeDistrict").value.trim();
-  const area = document.getElementById("intakeArea").value.trim();
-  const practiceArea = document.getElementById("intakePracticeArea").value;
-  const incidentDate = document.getElementById("intakeIncidentDate").value;
-  const narrative = document.getElementById("issueInput").value.trim();
-  const relief = document.getElementById("intakeReliefInput").value.trim();
-  const opposing = document.getElementById("opposingPartyInput").value.trim();
+  const province = document.getElementById("intakeProvince")?.value.trim() || "";
+  const district = document.getElementById("intakeDistrict")?.value.trim() || "";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
+  const practiceArea = document.getElementById("intakePracticeArea")?.value || "civil";
+  const incidentDate = document.getElementById("intakeIncidentDate")?.value || "";
+  const narrative = document.getElementById("issueInput")?.value.trim() || "";
+  const relief = document.getElementById("intakeReliefInput")?.value.trim() || "";
+  const opposing = document.getElementById("opposingPartyInput")?.value.trim() || "";
 
   let hasErr = false;
   if (!district) {
@@ -372,12 +377,12 @@ async function analyzeIssue() {
   const loading = document.getElementById("loadingSection");
   const resultsEl = document.getElementById("resultsSection");
 
-  btn.disabled = true;
-  icon.classList.add("hidden");
-  spinner.classList.remove("hidden");
-  loading.classList.remove("hidden");
-  document.getElementById("preSubmitState").classList.add("hidden");
-  resultsEl.classList.add("hidden");
+  if (btn) btn.disabled = true;
+  if (icon) icon.classList.add("hidden");
+  if (spinner) spinner.classList.remove("hidden");
+  if (loading) loading.classList.remove("hidden");
+  document.getElementById("preSubmitState")?.classList.add("hidden");
+  if (resultsEl) resultsEl.classList.add("hidden");
 
   const contextParts = [narrative];
   if (opposing) contextParts.push(`Other Person / Office Involved: ${opposing}`);
@@ -436,8 +441,10 @@ async function analyzeIssue() {
     const cityKey = district.toLowerCase();
     if (PAKISTAN_CITIES[cityKey]) jumpToCity(cityKey);
 
-    resultsEl.classList.remove("hidden");
-    resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (resultsEl) {
+      resultsEl.classList.remove("hidden");
+      resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   } catch (err) {
     showAlert(
       err?.message || "Connection issue while preparing your analysis.",
@@ -446,22 +453,22 @@ async function analyzeIssue() {
        <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;" onclick="buildOfflineCitizenDraft()">Prepare Offline Draft</button>`
     );
   } finally {
-    btn.disabled = false;
-    icon.classList.remove("hidden");
-    spinner.classList.add("hidden");
-    loading.classList.add("hidden");
+    if (btn) btn.disabled = false;
+    if (icon) icon.classList.remove("hidden");
+    if (spinner) spinner.classList.add("hidden");
+    if (loading) loading.classList.add("hidden");
   }
 }
 
 function buildOfflineCitizenDraft() {
   hideAlert();
-  const province = document.getElementById("intakeProvince").value.trim();
-  const district = document.getElementById("intakeDistrict").value.trim();
-  const area = document.getElementById("intakeArea").value.trim();
-  const practiceArea = document.getElementById("intakePracticeArea").value;
-  const incidentDate = document.getElementById("intakeIncidentDate").value;
-  const narrative = document.getElementById("issueInput").value.trim();
-  const opposing = document.getElementById("opposingPartyInput").value.trim() || "the concerned party";
+  const province = document.getElementById("intakeProvince")?.value.trim() || "";
+  const district = document.getElementById("intakeDistrict")?.value.trim() || "";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
+  const practiceArea = document.getElementById("intakePracticeArea")?.value || "civil";
+  const incidentDate = document.getElementById("intakeIncidentDate")?.value || "";
+  const narrative = document.getElementById("issueInput")?.value.trim() || "";
+  const opposing = document.getElementById("opposingPartyInput")?.value.trim() || "the concerned party";
 
   const fallbackCaseId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
   const offlineData = {
@@ -493,91 +500,110 @@ function buildOfflineCitizenDraft() {
   };
 
   renderWorkspaceResults(offlineData);
-  document.getElementById("preSubmitState").classList.add("hidden");
-  document.getElementById("resultsSection").classList.remove("hidden");
+  document.getElementById("preSubmitState")?.classList.add("hidden");
+  document.getElementById("resultsSection")?.classList.remove("hidden");
 }
 
 function renderWorkspaceResults(data) {
-  const prov = document.getElementById("intakeProvince").value.trim();
-  const dist = document.getElementById("intakeDistrict").value.trim();
-  const area = document.getElementById("intakeArea").value.trim();
-  const practiceArea = document.getElementById("intakePracticeArea").value;
+  const prov = document.getElementById("intakeProvince")?.value.trim() || "";
+  const dist = document.getElementById("intakeDistrict")?.value.trim() || "";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
+  const practiceArea = document.getElementById("intakePracticeArea")?.value || "civil";
   const locText = [area, dist, prov].filter(Boolean).join(", ");
 
   updateDynamicCallNowButtons(practiceArea);
 
-  document.getElementById("resCaseIdBadge").textContent = `Ref: ${currentCase?.caseId || "SAVED"}`;
-  document.getElementById("resForumRouteTag").textContent = locText;
-  document.getElementById("resSummary").textContent = data.issue_summary || "Your Situation Summary";
+  const refBadge = document.getElementById("resCaseIdBadge");
+  const routeTag = document.getElementById("resForumRouteTag");
+  const sumTitle = document.getElementById("resSummary");
+  if (refBadge) refBadge.textContent = `Ref: ${currentCase?.caseId || "SAVED"}`;
+  if (routeTag) routeTag.textContent = locText;
+  if (sumTitle) sumTitle.textContent = data.issue_summary || "Your Situation Summary";
 
   const firstSteps = (Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [])
     .slice(0, 2)
     .map((s) => String(s).replace(/^\d+[\.\)\-]\s*/, ""))
     .join(" ");
   const forum = String(data.recommended_forum || `${dist} Local Court / Police Station`);
-  document.getElementById("laSummary").textContent =
-    `${data.issue_summary || ""} Nearest office: ${forum}.${firstSteps ? ` Next: ${firstSteps}` : ""}`.trim();
+  const laSumEl = document.getElementById("laSummary");
+  if (laSumEl) {
+    laSumEl.textContent = `${data.issue_summary || ""} Nearest office: ${forum}.${firstSteps ? ` Next: ${firstSteps}` : ""}`.trim();
+  }
 
   const pb = data.penalty_and_bail;
   const bailHost = document.getElementById("laBailStatus");
   const penaltyHost = document.getElementById("laPenaltyRelief");
 
-  if (pb && typeof pb === "object") {
-    const bailText = pb.bail_status || "Not Applicable";
-    const isNonBailable = /non[-\s]?bailable/i.test(bailText);
-    const isBailable = !isNonBailable && /bailable/i.test(bailText);
-    const bailCls = isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge";
-    bailHost.innerHTML = `<span class="${bailCls}">${escapeHtml(bailText)}</span>`;
-    penaltyHost.innerHTML = `
-      ${pb.punishment ? `<div><strong>Penalty / Relief:</strong> ${escapeHtml(pb.punishment)}</div>` : ""}
-      ${pb.fine ? `<div><strong>Fine / Compensation:</strong> ${escapeHtml(pb.fine)}</div>` : ""}
-      ${pb.details ? `<div>${escapeHtml(pb.details)}</div>` : ""}
-    `;
-  } else {
-    const rawPb = String(pb || "Civil / Not Applicable");
-    const isNonBailable = /non[-\s]?bailable/i.test(rawPb);
-    const isBailable = !isNonBailable && /bailable/i.test(rawPb);
-    const bailLabel = isNonBailable ? "Non-Bailable" : isBailable ? "Bailable" : "Not Applicable";
-    bailHost.innerHTML = `<span class="${isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge"}">${bailLabel}</span>`;
-    penaltyHost.textContent = rawPb;
+  if (bailHost && penaltyHost) {
+    if (pb && typeof pb === "object") {
+      const bailText = pb.bail_status || "Not Applicable";
+      const isNonBailable = /non[-\s]?bailable/i.test(bailText);
+      const isBailable = !isNonBailable && /bailable/i.test(bailText);
+      const bailCls = isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge";
+      bailHost.innerHTML = `<span class="${bailCls}">${escapeHtml(bailText)}</span>`;
+      penaltyHost.innerHTML = `
+        ${pb.punishment ? `<div><strong>Penalty / Relief:</strong> ${escapeHtml(pb.punishment)}</div>` : ""}
+        ${pb.fine ? `<div><strong>Fine / Compensation:</strong> ${escapeHtml(pb.fine)}</div>` : ""}
+        ${pb.details ? `<div>${escapeHtml(pb.details)}</div>` : ""}
+      `;
+    } else {
+      const rawPb = String(pb || "Civil / Not Applicable");
+      const isNonBailable = /non[-\s]?bailable/i.test(rawPb);
+      const isBailable = !isNonBailable && /bailable/i.test(rawPb);
+      const bailLabel = isNonBailable ? "Non-Bailable" : isBailable ? "Bailable" : "Not Applicable";
+      bailHost.innerHTML = `<span class="${isNonBailable ? "crimson-badge" : isBailable ? "emerald-badge" : "navy-code-badge"}">${bailLabel}</span>`;
+      penaltyHost.textContent = rawPb;
+    }
   }
 
-  document.getElementById("laForum").innerHTML = `
-    <strong>${escapeHtml(forum)}</strong>
-    <div style="margin-top:6px;">
-      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${forum}, ${locText}, Pakistan`)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;">
-        Open in Google Maps &rarr;
-      </a>
-    </div>
-  `;
+  const laForumEl = document.getElementById("laForum");
+  if (laForumEl) {
+    laForumEl.innerHTML = `
+      <strong>${escapeHtml(forum)}</strong>
+      <div style="margin-top:6px;">
+        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${forum}, ${locText}, Pakistan`)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="padding:4px 10px;font-size:11.5px;">
+          Open in Google Maps &rarr;
+        </a>
+      </div>
+    `;
+  }
 
   const laws = Array.isArray(data.applicable_laws) ? data.applicable_laws : [];
-  document.getElementById("resLaws").innerHTML = laws.length
-    ? laws.map((l) => `
-      <div class="law-item">
-        <span class="navy-code-badge">${escapeHtml(l?.code || "Pakistani Law")}</span>
-        <h4>${escapeHtml(l?.title || "")}</h4>
-        <p>${escapeHtml(l?.explanation || "")}</p>
-      </div>`).join("")
-    : `<div class="empty-state"><h4>Offline Mode</h4><p>Reconnect to view detailed Pakistani &amp; Sindh law sections.</p></div>`;
+  const lawsEl = document.getElementById("resLaws");
+  if (lawsEl) {
+    lawsEl.innerHTML = laws.length
+      ? laws.map((l) => `
+        <div class="law-item">
+          <span class="navy-code-badge">${escapeHtml(l?.code || "Pakistani Law")}</span>
+          <h4>${escapeHtml(l?.title || "")}</h4>
+          <p>${escapeHtml(l?.explanation || "")}</p>
+        </div>`).join("")
+      : `<div class="empty-state"><h4>Offline Mode</h4><p>Reconnect to view detailed Pakistani &amp; Sindh law sections.</p></div>`;
+  }
 
   refreshAutoOutputs();
 
   const steps = Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [];
-  document.getElementById("resSteps").innerHTML = steps.map((s, idx) => `
-    <li class="step-item">
-      <input type="checkbox" id="act-chk-${idx}" class="step-check" />
-      <label for="act-chk-${idx}" style="cursor:pointer;"><strong>Step ${idx + 1}:</strong> ${escapeHtml(String(s).replace(/^\d+[\.\)\-]\s*/, ""))}</label>
-    </li>
-  `).join("");
+  const stepsEl = document.getElementById("resSteps");
+  if (stepsEl) {
+    stepsEl.innerHTML = steps.map((s, idx) => `
+      <li class="step-item">
+        <input type="checkbox" id="act-chk-${idx}" class="step-check" />
+        <label for="act-chk-${idx}" style="cursor:pointer;"><strong>Step ${idx + 1}:</strong> ${escapeHtml(String(s).replace(/^\d+[\.\)\-]\s*/, ""))}</label>
+      </li>
+    `).join("");
+  }
 
   const docChecklist = READINESS_CHECKLISTS[practiceArea] || READINESS_CHECKLISTS.civil;
-  document.getElementById("docReadinessChecklist").innerHTML = docChecklist.map((docItem, idx) => `
-    <li class="step-item">
-      <input type="checkbox" id="doc-chk-${idx}" class="step-check" />
-      <label for="doc-chk-${idx}" style="cursor:pointer;">${escapeHtml(docItem)}</label>
-    </li>
-  `).join("");
+  const docListEl = document.getElementById("docReadinessChecklist");
+  if (docListEl) {
+    docListEl.innerHTML = docChecklist.map((docItem, idx) => `
+      <li class="step-item">
+        <input type="checkbox" id="doc-chk-${idx}" class="step-check" />
+        <label for="doc-chk-${idx}" style="cursor:pointer;">${escapeHtml(docItem)}</label>
+      </li>
+    `).join("");
+  }
 
   renderLocalHashPreviews();
   renderSealedEvidenceList();
@@ -588,17 +614,17 @@ function renderWorkspaceResults(data) {
 // ============================================================================
 function buildSituationComplaintText() {
   const aiDraft = currentAnalysis?.draft_application || currentCase?.analysis?.draft_application || "";
-  const prov = document.getElementById("intakeProvince").value.trim();
-  const dist = document.getElementById("intakeDistrict").value.trim();
-  const area = document.getElementById("intakeArea").value.trim();
+  const prov = document.getElementById("intakeProvince")?.value.trim() || "";
+  const dist = document.getElementById("intakeDistrict")?.value.trim() || "";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
   const loc = [area, dist, prov].filter(Boolean).join(", ");
-  const incDate = document.getElementById("intakeIncidentDate").value;
-  const narrative = document.getElementById("issueInput").value.trim();
-  const relief = document.getElementById("intakeReliefInput").value.trim();
-  const opposing = document.getElementById("opposingPartyInput").value.trim();
-  const name = document.getElementById("applicantName").value.trim() || "Concerned Citizen";
-  const phone = document.getElementById("applicantPhone").value.trim() || "Not provided";
-  const cnic = document.getElementById("applicantCnic").value.trim() || "On request";
+  const incDate = document.getElementById("intakeIncidentDate")?.value || "";
+  const narrative = document.getElementById("issueInput")?.value.trim() || "";
+  const relief = document.getElementById("intakeReliefInput")?.value.trim() || "";
+  const opposing = document.getElementById("opposingPartyInput")?.value.trim() || "";
+  const name = document.getElementById("applicantName")?.value.trim() || "Concerned Citizen";
+  const phone = document.getElementById("applicantPhone")?.value.trim() || "Not provided";
+  const cnic = document.getElementById("applicantCnic")?.value.trim() || "On request";
   const forum = currentAnalysis?.recommended_forum || `The Concerned Officer / Court, ${loc}`;
   const todayFormatted = new Date().toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" });
 
@@ -645,13 +671,13 @@ function buildSituationComplaintText() {
 function refreshAutoOutputs() {
   if (!currentCase) return;
   const redact = Boolean(document.getElementById("piiRedactToggle")?.checked);
-  const prov = document.getElementById("intakeProvince").value.trim();
-  const dist = document.getElementById("intakeDistrict").value.trim();
-  const area = document.getElementById("intakeArea").value.trim();
+  const prov = document.getElementById("intakeProvince")?.value.trim() || "";
+  const dist = document.getElementById("intakeDistrict")?.value.trim() || "";
+  const area = document.getElementById("intakeArea")?.value.trim() || "";
   const loc = [area, dist, prov].filter(Boolean).join(", ");
-  const name = document.getElementById("applicantName").value.trim() || "Concerned Citizen";
-  const phone = document.getElementById("applicantPhone").value.trim() || "Not provided";
-  const cnic = document.getElementById("applicantCnic").value.trim() || "On request";
+  const name = document.getElementById("applicantName")?.value.trim() || "Concerned Citizen";
+  const phone = document.getElementById("applicantPhone")?.value.trim() || "Not provided";
+  const cnic = document.getElementById("applicantCnic")?.value.trim() || "On request";
   const todayFormatted = new Date().toLocaleDateString("en-PK", { day: "2-digit", month: "long", year: "numeric" });
 
   let complaintText = buildSituationComplaintText();
@@ -663,35 +689,68 @@ function refreshAutoOutputs() {
     dispCnic = cnic === "On request" ? cnic : maskSensitivePii(cnic);
   }
 
-  document.getElementById("paperRefId").textContent = currentCase.caseId || "SAVED";
-  document.getElementById("paperApplicantCity").textContent = loc;
-  document.getElementById("paperDate").textContent = todayFormatted;
-  document.getElementById("paperBody").textContent = complaintText;
-  document.getElementById("paperApplicantName").textContent = name;
-  document.getElementById("paperApplicantPhone").textContent = dispPhone;
-  document.getElementById("paperApplicantCnic").textContent = dispCnic;
+  const pRef = document.getElementById("paperRefId");
+  const pCity = document.getElementById("paperApplicantCity");
+  const pDate = document.getElementById("paperDate");
+  const pBody = document.getElementById("paperBody");
+  const pName = document.getElementById("paperApplicantName");
+  const pPhone = document.getElementById("paperApplicantPhone");
+  const pCnic = document.getElementById("paperApplicantCnic");
+
+  if (pRef) pRef.textContent = currentCase.caseId || "SAVED";
+  if (pCity) pCity.textContent = loc;
+  if (pDate) pDate.textContent = todayFormatted;
+  if (pBody) pBody.textContent = complaintText;
+  if (pName) pName.textContent = name;
+  if (pPhone) pPhone.textContent = dispPhone;
+  if (pCnic) pCnic.textContent = dispCnic;
 
   const subject = `Complaint / Assistance Request [Ref: ${currentCase.caseId}] — ${loc}`;
   const gmailBody = `${complaintText}\n\n---\nCase Reference: ${currentCase.caseId}\nSubmitted by: ${name} | Phone: ${dispPhone}`;
 
-  document.getElementById("emailSubjectDisplay").textContent = subject;
-  document.getElementById("emailBodyDisplay").textContent = gmailBody;
+  const subjDisp = document.getElementById("emailSubjectDisplay");
+  const bodyDisp = document.getElementById("emailBodyDisplay");
+  if (subjDisp) subjDisp.textContent = subject;
+  if (bodyDisp) bodyDisp.textContent = gmailBody;
 
   const trimmedBody = gmailBody.slice(0, 1750);
-  document.getElementById("gmailComposeLink").href =
-    `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
-  document.getElementById("mailtoPrefillLink").href =
-    `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
+  const gmailLink = document.getElementById("gmailComposeLink");
+  const mailtoLink = document.getElementById("mailtoPrefillLink");
+  if (gmailLink) {
+    gmailLink.href = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
+  }
+  if (mailtoLink) {
+    mailtoLink.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(trimmedBody)}`;
+  }
+}
+
+async function copyDraft() {
+  const paper = document.getElementById("paperBody");
+  const bodyText = paper ? paper.textContent : buildSituationComplaintText();
+  if (!bodyText) return;
+
+  try {
+    await navigator.clipboard.writeText(bodyText);
+    const lbl = document.getElementById("copyDraftBtnText");
+    if (lbl) {
+      lbl.textContent = "Copied!";
+      setTimeout(() => { lbl.textContent = "Copy Complaint"; }, 1800);
+    }
+  } catch {
+    showAlert("Select the complaint text and copy manually.", "info");
+  }
 }
 
 async function copyEmailDraft() {
-  const subj = document.getElementById("emailSubjectDisplay").textContent;
-  const body = document.getElementById("emailBodyDisplay").textContent;
+  const subj = document.getElementById("emailSubjectDisplay")?.textContent || "";
+  const body = document.getElementById("emailBodyDisplay")?.textContent || "";
   try {
     await navigator.clipboard.writeText(`Subject: ${subj}\n\n${body}`);
     const lbl = document.getElementById("copyEmailBtnText");
-    lbl.textContent = "Copied!";
-    setTimeout(() => { lbl.textContent = "Copy Gmail Draft"; }, 1800);
+    if (lbl) {
+      lbl.textContent = "Copied!";
+      setTimeout(() => { lbl.textContent = "Copy Gmail Draft"; }, 1800);
+    }
   } catch {
     showAlert("Select the email text above and copy manually.", "info");
   }
@@ -699,15 +758,17 @@ async function copyEmailDraft() {
 
 async function copySimpleSummary() {
   if (!currentCase) return;
-  const summary = document.getElementById("laSummary").textContent;
-  const bail = document.getElementById("laBailStatus").innerText.trim();
-  const forum = document.getElementById("laForum").innerText.trim();
+  const summary = document.getElementById("laSummary")?.textContent || "";
+  const bail = document.getElementById("laBailStatus")?.innerText?.trim() || "";
+  const forum = document.getElementById("laForum")?.innerText?.trim() || "";
   const text = `HaqooqAI Summary (Ref: ${currentCase.caseId})\n\n${summary}\nBail Status: ${bail}\nOffice: ${forum}`;
   try {
     await navigator.clipboard.writeText(text);
     const lbl = document.getElementById("copySummaryBtnText");
-    lbl.textContent = "Copied!";
-    setTimeout(() => { lbl.textContent = "Copy Summary"; }, 1800);
+    if (lbl) {
+      lbl.textContent = "Copied!";
+      setTimeout(() => { lbl.textContent = "Copy Summary"; }, 1800);
+    }
   } catch {
     showAlert("Reference ID: " + currentCase.caseId, "info");
   }
@@ -721,8 +782,8 @@ async function downloadOfficialPDF() {
   }
   const btn = document.getElementById("downloadPdfBtn");
   const btnText = document.getElementById("downloadPdfBtnText");
-  btn.disabled = true;
-  btnText.textContent = "Preparing PDF...";
+  if (btn) btn.disabled = true;
+  if (btnText) btnText.textContent = "Preparing PDF...";
   try {
     await html2pdf().set({
       margin: [12, 12, 12, 12],
@@ -734,14 +795,14 @@ async function downloadOfficialPDF() {
   } catch {
     showAlert("Please tap Print -> Save as PDF.", "info");
   } finally {
-    btn.disabled = false;
-    btnText.textContent = "Download Complaint PDF";
+    if (btn) btn.disabled = false;
+    if (btnText) btnText.textContent = "Download Complaint PDF";
   }
 }
 
 function shareWhatsApp() {
   if (!currentCase) return;
-  const summary = document.getElementById("laSummary").textContent;
+  const summary = document.getElementById("laSummary")?.textContent || "";
   const raw = `*HaqooqAI Case Ref: ${currentCase.caseId}*\n\n${summary}`;
   const msg = document.getElementById("piiRedactToggle")?.checked ? maskSensitivePii(raw) : raw;
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
@@ -768,14 +829,14 @@ function saveCurrentToHistory() {
   const entry = {
     caseId: currentCase.caseId,
     savedAt: new Date().toISOString(),
-    province: document.getElementById("intakeProvince").value.trim(),
-    district: document.getElementById("intakeDistrict").value.trim(),
-    area: document.getElementById("intakeArea").value.trim(),
-    practiceArea: document.getElementById("intakePracticeArea").value,
-    incidentDate: document.getElementById("intakeIncidentDate").value,
-    narrative: document.getElementById("issueInput").value.trim(),
-    opposing: document.getElementById("opposingPartyInput").value.trim(),
-    relief: document.getElementById("intakeReliefInput").value.trim(),
+    province: document.getElementById("intakeProvince")?.value.trim() || "Sindh",
+    district: document.getElementById("intakeDistrict")?.value.trim() || "Hyderabad",
+    area: document.getElementById("intakeArea")?.value.trim() || "",
+    practiceArea: document.getElementById("intakePracticeArea")?.value || "civil",
+    incidentDate: document.getElementById("intakeIncidentDate")?.value || "",
+    narrative: document.getElementById("issueInput")?.value.trim() || "",
+    opposing: document.getElementById("opposingPartyInput")?.value.trim() || "",
+    relief: document.getElementById("intakeReliefInput")?.value.trim() || "",
     analysis: currentAnalysis,
     caseRecord: currentCase
   };
@@ -826,23 +887,36 @@ function renderSavedCasesPanel() {
 function restoreSavedCase(caseId) {
   const item = savedHistory.find((s) => s.caseId === caseId);
   if (!item) return;
-  document.getElementById("intakeProvince").value = item.province || "Sindh";
-  document.getElementById("intakeDistrict").value = item.district || "Hyderabad";
-  document.getElementById("intakeArea").value = item.area || "";
-  document.getElementById("intakePracticeArea").value = item.practiceArea || "civil";
-  document.getElementById("intakeIncidentDate").value = item.incidentDate || new Date().toISOString().split("T")[0];
-  document.getElementById("issueInput").value = item.narrative || "";
-  document.getElementById("opposingPartyInput").value = item.opposing || "";
-  document.getElementById("intakeReliefInput").value = item.relief || "";
+
+  const provEl = document.getElementById("intakeProvince");
+  const distEl = document.getElementById("intakeDistrict");
+  const areaEl = document.getElementById("intakeArea");
+  const praEl = document.getElementById("intakePracticeArea");
+  const incEl = document.getElementById("intakeIncidentDate");
+  const issEl = document.getElementById("issueInput");
+  const oppEl = document.getElementById("opposingPartyInput");
+  const relEl = document.getElementById("intakeReliefInput");
+
+  if (provEl) provEl.value = item.province || "Sindh";
+  if (distEl) distEl.value = item.district || "Hyderabad";
+  if (areaEl) areaEl.value = item.area || "";
+  if (praEl) praEl.value = item.practiceArea || "civil";
+  if (incEl) incEl.value = item.incidentDate || new Date().toISOString().split("T")[0];
+  if (issEl) issEl.value = item.narrative || "";
+  if (oppEl) oppEl.value = item.opposing || "";
+  if (relEl) relEl.value = item.relief || "";
   syncForumTagPreview();
 
   currentAnalysis = item.analysis;
   currentCase = item.caseRecord || { caseId: item.caseId };
   switchCitizenTab("intake");
   renderWorkspaceResults(item.analysis);
-  document.getElementById("preSubmitState").classList.add("hidden");
-  document.getElementById("resultsSection").classList.remove("hidden");
-  document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("preSubmitState")?.classList.add("hidden");
+  const resEl = document.getElementById("resultsSection");
+  if (resEl) {
+    resEl.classList.remove("hidden");
+    resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function removeSavedCase(caseId) {
@@ -874,7 +948,7 @@ async function handleVaultFilesPreview(event) {
   clearFieldError("errVaultFile");
   const files = Array.from(event.target.files || []).slice(0, 10);
   const preview = [];
-  const docType = document.getElementById("intakePracticeArea").value === "land_encroachment" ? "title_fard_or_evidence" : "supporting_evidence";
+  const docType = document.getElementById("intakePracticeArea")?.value === "land_encroachment" ? "title_fard_or_evidence" : "supporting_evidence";
 
   for (const file of files) {
     if (!ALLOWED_VAULT_EXT_RE.test(file.name)) {
@@ -885,13 +959,20 @@ async function handleVaultFilesPreview(event) {
       setFieldError("errVaultFile", `File '${file.name}' must be under 4 MB.`);
       continue;
     }
-    let sha256 = "";
+    let sha256 = "unavailable";
     try {
-      const buf = await file.arrayBuffer();
-      const digest = await crypto.subtle.digest("SHA-256", buf);
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       sha256 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    } catch { sha256 = "unavailable"; }
-    preview.push({ file, fileName: file.name, mimeType: file.type || "application/octet-stream", sizeBytes: file.size, sha256, documentType: docType, uploadedAt: new Date().toISOString() });
+    } catch { /* fallback */ }
+    preview.push({
+      file,
+      fileName: file.name,
+      mimeType: file.type || "application/octet-stream",
+      sizeBytes: file.size,
+      sha256,
+      documentType: docType,
+      uploadedAt: new Date().toISOString()
+    });
   }
   localPreviewFiles = preview;
   renderLocalHashPreviews();
@@ -930,8 +1011,11 @@ async function uploadSelectedToVault() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          caseId: currentCase.caseId, fileName: item.fileName, mimeType: item.mimeType,
-          contentBase64, documentType: item.documentType
+          caseId: currentCase.caseId,
+          fileName: item.fileName,
+          mimeType: item.mimeType,
+          contentBase64,
+          documentType: item.documentType
         })
       });
       const data = await resp.json();
@@ -942,8 +1026,8 @@ async function uploadSelectedToVault() {
     }
   }
   localPreviewFiles = [];
-  const vaultInputEl = document.getElementById("vaultFileUploadInput");
-if (vaultInputEl) vaultInputEl.value = "";
+  const vaultInput = document.getElementById("vaultFileUploadInput");
+  if (vaultInput) vaultInput.value = "";
   renderLocalHashPreviews();
   renderSealedEvidenceList();
 }
@@ -952,21 +1036,33 @@ async function verifySealedEvidence(btnEl) {
   const evidenceId = btnEl?.dataset?.evidenceId;
   const file = document.getElementById(`verify-file-${evidenceId}`)?.files?.[0];
   const outEl = document.getElementById(`verify-res-${evidenceId}`);
-  if (!file) return (outEl.textContent = "Choose a file first.");
+  if (!file) {
+    if (outEl) outEl.textContent = "Choose a file first.";
+    return;
+  }
   try {
     const contentBase64 = await fileToBase64(file);
     const resp = await fetch("/api/evidence/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        caseId: currentCase.caseId, evidenceId, fileName: file.name, mimeType: file.type,
+        caseId: currentCase.caseId,
+        evidenceId,
+        fileName: file.name,
+        mimeType: file.type,
         contentBase64
       })
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data?.error || "Verification failed.");
-    outEl.innerHTML = data.verified ? `<span class="emerald-badge">MATCH</span>` : `<span class="crimson-badge">CHANGED</span>`;
-  } catch (err) { outEl.textContent = err?.message || "Verification failed."; }
+    if (outEl) {
+      outEl.innerHTML = data.verified
+        ? `<span class="emerald-badge">MATCH</span>`
+        : `<span class="crimson-badge">CHANGED</span>`;
+    }
+  } catch (err) {
+    if (outEl) outEl.textContent = err?.message || "Failed.";
+  }
 }
 
 function renderSealedEvidenceList() {
@@ -1028,7 +1124,9 @@ function renderHelplinePills() {
     { key: "ombudsman", label: "Ombudsman" },
     { key: "utilities", label: "Bills & Gas" }
   ];
-  document.getElementById("helplineCategoryPills").innerHTML = cats.map((c) => `
+  const pillsEl = document.getElementById("helplineCategoryPills");
+  if (!pillsEl) return;
+  pillsEl.innerHTML = cats.map((c) => `
     <button type="button" class="filter-pill ${c.key === activeHelplineCat ? "active" : ""}" data-cat="${escapeHtml(c.key)}" onclick="setHelplineCategory(this.dataset.cat)">${escapeHtml(c.label)}</button>
   `).join("");
 }
@@ -1041,10 +1139,14 @@ function renderHelplineDirectory() {
     return `${item.number} ${item.title} ${item.desc} ${item.categoryLabel} ${item.jurisdiction}`.toLowerCase().includes(q);
   });
 
-  document.getElementById("helplineDirectoryCount").textContent =
-    `Showing ${filtered.length} of ${HELPLINES_DIRECTORY.length} official helplines`;
+  const countEl = document.getElementById("helplineDirectoryCount");
+  if (countEl) {
+    countEl.textContent = `Showing ${filtered.length} of ${HELPLINES_DIRECTORY.length} official helplines`;
+  }
 
-  document.getElementById("helplinesDirectoryGrid").innerHTML = filtered.map((h) => `
+  const gridEl = document.getElementById("helplinesDirectoryGrid");
+  if (!gridEl) return;
+  gridEl.innerHTML = filtered.map((h) => `
     <article class="helpline-card">
       <div>
         <div class="helpline-card-top">
@@ -1079,10 +1181,10 @@ async function triggerPWAInstall() {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     const res = await deferredInstallPrompt.userChoice;
-    s.textContent = res.outcome === "accepted" ? "HaqooqAI installed on your home screen." : "Installation cancelled.";
+    if (s) s.textContent = res.outcome === "accepted" ? "HaqooqAI installed on your home screen." : "Installation cancelled.";
     deferredInstallPrompt = null;
   } else {
-    s.textContent = "Tap your browser menu (Share / ⋮) and select 'Add to Home Screen' or 'Install App'.";
+    if (s) s.textContent = "Tap your browser menu (Share / ⋮) and select 'Add to Home Screen' or 'Install App'.";
   }
 }
 
@@ -1093,7 +1195,10 @@ function initMap(lat, lng, zoom = 5) {
   if (typeof L === "undefined") return;
   if (!leafletMap) {
     leafletMap = L.map("legalMap").setView([lat, lng], zoom);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(leafletMap);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(leafletMap);
     mapMarkersLayer = L.layerGroup().addTo(leafletMap);
   } else {
     leafletMap.setView([lat, lng], zoom);
@@ -1117,12 +1222,15 @@ function haversineKm(a, b, c, d) {
 
 function setMapStatus(msg) {
   const el = document.getElementById("mapStatus");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
 }
 
 function renderCityQuickButtons() {
-  document.getElementById("cityQuickButtons").innerHTML = Object.entries(PAKISTAN_CITIES).map(([key, c]) => `
+  const host = document.getElementById("cityQuickButtons");
+  if (!host) return;
+  host.innerHTML = Object.entries(PAKISTAN_CITIES).map(([key, c]) => `
     <button type="button" class="city-chip ${key === activeCityKey ? "active" : ""}" data-city="${escapeHtml(key)}" onclick="jumpToCity(this.dataset.city)">${escapeHtml(c.name)}</button>
   `).join("");
 }
@@ -1138,7 +1246,8 @@ function setMapCategoryFilter(filterKey) {
 
 function showAllPakistanDirectory() {
   activeCityKey = "all";
-  document.getElementById("citySelect").value = "all";
+  const citySel = document.getElementById("citySelect");
+  if (citySel) citySel.value = "all";
   renderCityQuickButtons();
   initMap(PAKISTAN_CITIES.all.lat, PAKISTAN_CITIES.all.lng, 5);
   allLoadedPlaces = VERIFIED_DIRECTORY.map((d) => ({ ...d, distance: null }));
@@ -1151,14 +1260,15 @@ function jumpToCity(cityKey) {
   const city = PAKISTAN_CITIES[cityKey];
   if (!city) return;
   activeCityKey = cityKey;
-  document.getElementById("citySelect").value = cityKey;
+  const citySel = document.getElementById("citySelect");
+  if (citySel) citySel.value = cityKey;
   renderCityQuickButtons();
   loadLegalFacilitiesNear(city.lat, city.lng, city.name, city.zoom);
 }
 
 async function searchPakistanLocation(e) {
   e.preventDefault();
-  const q = document.getElementById("locationSearchInput").value.trim();
+  const q = document.getElementById("locationSearchInput")?.value.trim() || "";
   if (!q) return;
   setMapStatus(`Finding "${q}" in Pakistan...`);
   try {
@@ -1194,8 +1304,7 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
     const query = `[out:json][timeout:12];(nwr["amenity"~"courthouse|police"](around:15000,${lat},${lng});nwr["office"~"lawyer|government"](around:15000,${lat},${lng});nwr["name"~"Court|Judicial|Katchery|High Court|Supreme Court|Bar|FIA|Legal|Tribunal|Ombudsman",i](around:15000,${lat},${lng}););out center 50;`;
     const resp = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: query });
     if (resp.ok) {
-      const json = await resp.json();
-      osmPlaces = (json.elements || []).map((el, i) => {
+      osmPlaces = ((await resp.json()).elements || []).map((el, i) => {
         const pLat = el.lat ?? el.center?.lat;
         const pLon = el.lon ?? el.center?.lon;
         if (!pLat || !pLon) return null;
@@ -1205,11 +1314,14 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
         let type = null;
         let badge = "";
         if (tags.amenity === "courthouse" || /\b(high court|supreme court|sessions|civil court|district court|judicial|katchery|tribunal|adalat)\b/i.test(txt)) {
-          type = "court"; badge = "Court";
+          type = "court";
+          badge = "Court";
         } else if (tags.office === "lawyer" || /\b(fia|nccia|cyber|bar|legal|ombudsman|advocate)\b/i.test(txt)) {
-          type = "legal"; badge = "FIA / Legal Aid";
+          type = "legal";
+          badge = "FIA / Legal Aid";
         } else if (tags.amenity === "police" || /\b(police|thana)\b/i.test(txt)) {
-          type = "police"; badge = "Police Station";
+          type = "police";
+          badge = "Police Station";
         }
         if (!type) return null;
         return {
@@ -1233,8 +1345,7 @@ async function loadLegalFacilitiesNear(lat, lng, label, zoom = 13) {
       deduped.push(item);
     }
   });
-  deduped.sort((a, b) => a.distance - b.distance);
-  allLoadedPlaces = deduped;
+  allLoadedPlaces = deduped.sort((a, b) => a.distance - b.distance);
   setMapStatus(`Near ${label}: ${allLoadedPlaces.length} Courts, FIA Offices & Police Stations found.`);
   renderFilteredMapPlaces(true);
 }
@@ -1246,9 +1357,12 @@ function renderFilteredMapPlaces(shouldFit = true) {
   const bounds = L.latLngBounds([]);
 
   const list = activeCategoryFilter === "all" ? allLoadedPlaces : allLoadedPlaces.filter((p) => p.type === activeCategoryFilter);
-  document.getElementById("visiblePinsCount").textContent = `${list.length} shown`;
+  const countEl = document.getElementById("visiblePinsCount");
+  if (countEl) countEl.textContent = `${list.length} shown`;
 
-  document.getElementById("nearbyList").innerHTML = list.slice(0, 40).map((p, idx) => {
+  const nearbyEl = document.getElementById("nearbyList");
+  if (!nearbyEl) return;
+  nearbyEl.innerHTML = list.slice(0, 40).map((p, idx) => {
     const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
     const marker = L.marker([p.lat, p.lng], { icon: createPinIcon(p.type) }).addTo(mapMarkersLayer);
     marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br/><small>${escapeHtml(p.badge)} • ${escapeHtml(p.address)}</small><br/><a href="${gmaps}" target="_blank" rel="noopener noreferrer" style="color:#047857;font-weight:700;">Get Directions &rarr;</a>`);
@@ -1280,7 +1394,9 @@ function focusMapPlaceFromEl(el) {
   const lng = Number(el.dataset.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   leafletMap.setView([lat, lng], 15, { animate: true });
-  if (el.dataset.placeId && markerRefsById[el.dataset.placeId]) markerRefsById[el.dataset.placeId].openPopup();
+  if (el.dataset.placeId && markerRefsById[el.dataset.placeId]) {
+    markerRefsById[el.dataset.placeId].openPopup();
+  }
 }
 
 // ============================================================================

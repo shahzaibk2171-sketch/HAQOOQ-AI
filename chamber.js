@@ -866,34 +866,46 @@ function renderConflictsModule(vp) {
           <div id="conflictInlineAlert" class="banner banner-warn hidden" style="margin-bottom:8px;"></div>
 
           <form id="conflictGateForm" onsubmit="event.preventDefault(); runConflictCheck('${esc(c.caseId)}', 'check');" class="form-stack">
+            <div class="item-card">
+            <div class="item-card-row">
+              <strong>Screening Result</strong>
+              <span class="${cg?.status === "CLEAR" || cg?.status === "OVERRIDDEN" ? "badge badge-emerald" : cg?.status ? "badge badge-gold" : "badge badge-slate"}">${esc(cg?.status === "CLEAR" ? "No Conflict Found" : cg?.status === "OVERRIDDEN" ? "Cleared with Approval" : cg?.status || "Pending Screening")}</span>
+            </div>
+            <div id="conflictReasonText" style="font-size:12.5px;color:var(--ink-muted);">${cg?.reason ? esc(cg.reason) : "Checks this chamber’s existing clients and opposite parties before you take a brief."}</div>
+            <div class="muted-xs" style="margin-top:4px;">Scope: Chamber record only (not linked to live court dockets, FIRs, or NADRA).</div>
+          </div>
+
+          <div id="conflictInlineAlert" class="banner banner-warn hidden" style="margin-bottom:8px;"></div>
+
+          <form id="conflictGateForm" onsubmit="event.preventDefault(); runConflictCheck('${esc(c.caseId)}', 'check');" class="form-stack">
             <div class="form-grid">
               <div class="field">
                 <label for="cgPartyName">Client / Party Name</label>
                 <input id="cgPartyName" type="text" value="${esc(cg?.partyNameNorm || "")}" placeholder="e.g. Muhammad Ahmed" ${isClerk ? "disabled" : ""} />
               </div>
               <div class="field">
-                <label for="cgPartyCnic">Client CNIC (HMAC-hashed)</label>
+                <label for="cgPartyCnic">Client CNIC (Privacy-Protected)</label>
                 <input id="cgPartyCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} />
               </div>
               <div class="field">
-                <label for="cgOppName">Opposing Party Name</label>
-                <input id="cgOppName" type="text" value="${esc(cg?.opposingNameNorm || "")}" placeholder="e.g. Tariq Khan / ABC Corp" ${isClerk ? "disabled" : ""} />
+                <label for="cgOppName">Opposite Party Name</label>
+                <input id="cgOppName" type="text" value="${esc(cg?.opposingNameNorm || "")}" placeholder="e.g. Tariq Khan / ABC Builders" ${isClerk ? "disabled" : ""} />
               </div>
               <div class="field">
-                <label for="cgOppCnic">Opposing CNIC (HMAC-hashed)</label>
+                <label for="cgOppCnic">Opposite Party CNIC (Privacy-Protected)</label>
                 <input id="cgOppCnic" type="text" placeholder="13 digits (optional)" ${isClerk ? "disabled" : ""} />
               </div>
             </div>
             <div class="field">
-              <label for="cgOverrideJust">Override Justification (Required if POTENTIAL_CONFLICT / OVERRIDE_REQUIRED — min 15 chars)</label>
-              <textarea id="cgOverrideJust" rows="2" ${isClerk ? "disabled" : ""} placeholder="Enter advocate clearance justification...">${esc(cg?.overrideJustification || "")}</textarea>
+              <label for="cgOverrideJust">Partner / Senior Approval Note (Required if overlap found — min 15 chars)</label>
+              <textarea id="cgOverrideJust" rows="2" ${isClerk ? "disabled" : ""} placeholder="e.g. Earlier civil suit disposed in 2024; client consent on file.">${esc(cg?.overrideJustification || "")}</textarea>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <button type="button" id="cgRunCheckBtn" class="btn btn-secondary" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'check')">
-                Run Conflict Check
+                Check Conflict
               </button>
               <button type="button" id="cgAcceptBriefBtn" class="btn btn-emerald" ${isClerk ? "disabled" : ""} onclick="runConflictCheck('${esc(c.caseId)}', 'accept')">
-                Accept Brief into Docket
+                Take Brief into Chamber File
               </button>
             </div>
           </form>

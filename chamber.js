@@ -1733,6 +1733,9 @@ async function submitAddChamberCase(e) {
   if (btn) btn.disabled = true;
 
   try {
+    const province = (document.getElementById("caseProvince")?.value || "Sindh").trim();
+    const district = (document.getElementById("caseDistrict")?.value || "Hyderabad").trim();
+
     const data = await apiJson("/api/cases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1744,7 +1747,10 @@ async function submitAddChamberCase(e) {
         courtRoom: document.getElementById("newCaseCourt")?.value.trim(),
         status: document.getElementById("newCaseStatus")?.value,
         hearingDate: document.getElementById("newCaseHearingDate")?.value || null,
-        nextAction: document.getElementById("newCaseNextAction")?.value.trim() || "Chamber Next Action"
+        nextAction: document.getElementById("newCaseNextAction")?.value.trim() || "Chamber Next Action",
+        province,
+        district,
+        city: district
       })
     });
     if (data?.case?.caseId) STATE.selectedCaseId = data.case.caseId;

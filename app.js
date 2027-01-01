@@ -421,7 +421,6 @@ async function analyzeIssue() {
     };
     sealedEvidenceList = [];
     renderWorkspaceResults(parsed);
-    await loadRecommendedAdvocates({ province, district, tehsilOrArea: area, practiceArea });
 
     const cityKey = district.toLowerCase();
     if (PAKISTAN_CITIES[cityKey]) jumpToCity(cityKey);
@@ -978,88 +977,6 @@ function renderSealedEvidenceList() {
 }
 
 // ============================================================================
-// Legal Aid / Bar Association Directory Cards (Address/Copy + Call Now only)
-// ============================================================================
-async function copyAdvocateCardInfo(btnEl) {
-  if (!btnEl) return;
-  const name = btnEl.dataset.name || "";
-  const barId = btnEl.dataset.barId || "";
-  const address = btnEl.dataset.address || "";
-  const phone = btnEl.dataset.phone || "";
-  const text = [
-    name,
-    barId ? `Bar ID: ${barId}` : "",
-    address ? `Address: ${address}` : "",
-    phone ? `Phone: ${phone}` : ""
-  ].filter(Boolean).join("\n");
-
-  try {
-    await navigator.clipboard.writeText(text);
-    const prev = btnEl.textContent;
-    btnEl.textContent = "Copied!";
-    setTimeout(() => { btnEl.textContent = prev; }, 1800);
-  } catch {
-    showAlert(address || name, "info");
-  }
-}
-
-async function loadRecommendedAdvocates({ province, district, tehsilOrArea, practiceArea }) {
-  const listEl = document.getElementById("advocatesList");
-  listEl.innerHTML = `<p class="muted-xs">Checking local legal aid &amp; available advocates for ${escapeHtml(district)}, ${escapeHtml(province)}...</p>`;
-
-  try {
-    const params = new URLSearchParams({ province, district, tehsilOrArea, practiceArea });
-    const resp = await fetch(`/api/advocates?${params.toString()}`, { cache: "no-store" });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Failed to load advocates.");
-
-    const advocates = Array.isArray(data.advocates) ? data.advocates : [];
-    if (!advocates.length) {
-      listEl.innerHTML = `
-        <div class="empty-state">
-          <h4>No Advocates Marked Available in ${escapeHtml(district)} Right Now</h4>
-          <p>Check the Hyderabad / Sindh Bar Legal Aid locations on the map below or call 1099 for free guidance.</p>
-        </div>`;
-      return;
-    }
-
-    listEl.innerHTML = advocates.map((adv) => {
-      const telRaw = String(adv.phone || adv.helpline || "").trim();
-      const telClean = telRaw.replace(/[^0-9+]/g, "");
-      const hasPhone = telClean.length >= 2;
-
-      return `
-        <article class="advocate-card">
-          <div class="advocate-top">
-            <div>
-              <span class="emerald-badge">${escapeHtml(adv.matchReason)}</span>
-              <h4>${escapeHtml(adv.name)}</h4>
-              <p class="advocate-meta">Bar ID: <code class="mono-code">${escapeHtml(adv.barCouncilId)}</code> • Languages: ${escapeHtml((adv.languages || []).join(", "))}</p>
-              <p class="advocate-addr">${escapeHtml(adv.chamberAddress)}</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <button
-                type="button"
-                class="btn btn-secondary"
-                data-name="${escapeHtml(adv.name)}"
-                data-bar-id="${escapeHtml(adv.barCouncilId)}"
-                data-address="${escapeHtml(adv.chamberAddress)}"
-                data-phone="${escapeHtml(telRaw)}"
-                onclick="copyAdvocateCardInfo(this)"
-              >Copy Address</button>
-              ${hasPhone ? `<a href="tel:${escapeHtml(telClean)}" class="btn btn-call-now">📞 Call Now (${escapeHtml(telRaw)})</a>` : ""}
-            </div>
-          </div>
-          <div class="anti-solicitation-box">${escapeHtml(adv.antiSolicitationDisclosure)}</div>
-        </article>
-      `;
-    }).join("");
-  } catch (err) {
-    listEl.innerHTML = `<div class="alert-box"><span>${escapeHtml(err?.message || "Could not load advocate list.")}</span></div>`;
-  }
-}
-
-// ============================================================================
 // Desktop Right Drawers (Helplines & Get App)
 // ============================================================================
 function openSheet(drawerId) {
@@ -1347,12 +1264,11 @@ function renderFilteredMapPlaces(shouldFit = true) {
 
 function focusMapPlaceFromEl(el) {
   if (!leafletMap || !el) return;
-  const id = el.dataset.placeId;
   const lat = Number(el.dataset.lat);
   const lng = Number(el.dataset.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   leafletMap.setView([lat, lng], 15, { animate: true });
-  if (id && markerRefsById[id]) markerRefsById[id].openPopup();
+  if (el.dataset.placeId && markerRefsById[el.dataset.placeId]) markerRefsById[el.dataset.placeId].openPopup();
 }
 
 // ============================================================================

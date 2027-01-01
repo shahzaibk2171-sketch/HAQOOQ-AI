@@ -37,14 +37,9 @@ function createAuditEntry({ actor, actorRole, action, details, consentTokenSnaps
 }
 
 function sanitizeJurisdiction(input = {}) {
-  const province = String(input.province || "").trim().slice(0, 60);
-  const district = String(input.district || input.city || "").trim().slice(0, 80);
-  const city = String(input.city || input.district || "").trim().slice(0, 80);
-  const tehsilOrArea = String(input.tehsilOrArea || input.area || "").trim().slice(0, 100);
-
   const province = String(
   input?.province ?? input?.jurisdiction?.province ?? ""
-).trim();
+).trim().slice(0, 60);
 
 const district = String(
   input?.district ??
@@ -52,7 +47,15 @@ const district = String(
     input?.jurisdiction?.district ??
     input?.jurisdiction?.city ??
     ""
-).trim();
+).trim().slice(0, 80);
+
+const city = String(
+  input?.city ?? input?.district ?? input?.jurisdiction?.city ?? district
+).trim().slice(0, 80);
+
+const tehsilOrArea = String(
+  input?.tehsilOrArea ?? input?.area ?? ""
+).trim().slice(0, 100);
 
 if (!province || !district) {
   return { ok: false, error: "Jurisdiction requires both province and district/city." };

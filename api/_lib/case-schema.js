@@ -42,9 +42,21 @@ function sanitizeJurisdiction(input = {}) {
   const city = String(input.city || input.district || "").trim().slice(0, 80);
   const tehsilOrArea = String(input.tehsilOrArea || input.area || "").trim().slice(0, 100);
 
-  if (!province || !district) {
-    return { ok: false, error: "Jurisdiction requires both province and district/city." };
-  }
+  const province = String(
+  input?.province ?? input?.jurisdiction?.province ?? ""
+).trim();
+
+const district = String(
+  input?.district ??
+    input?.city ??
+    input?.jurisdiction?.district ??
+    input?.jurisdiction?.city ??
+    ""
+).trim();
+
+if (!province || !district) {
+  return { ok: false, error: "Jurisdiction requires both province and district/city." };
+}
 
   return {
     ok: true,

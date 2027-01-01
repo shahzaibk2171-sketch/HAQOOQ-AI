@@ -504,7 +504,6 @@ function renderWorkspaceResults(data) {
   document.getElementById("resForumRouteTag").textContent = locText;
   document.getElementById("resSummary").textContent = data.issue_summary || "Your Situation Summary";
 
-  // Plain 2-3 line summary of what to do next
   const firstSteps = (Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [])
     .slice(0, 2)
     .map((s) => String(s).replace(/^\d+[\.\)\-]\s*/, ""))
@@ -513,7 +512,6 @@ function renderWorkspaceResults(data) {
   document.getElementById("laSummary").textContent =
     `${data.issue_summary || ""} Nearest office: ${forum}.${firstSteps ? ` Next: ${firstSteps}` : ""}`.trim();
 
-  // Bail Status + Expected Penalty / Relief
   const pb = data.penalty_and_bail;
   const bailHost = document.getElementById("laBailStatus");
   const penaltyHost = document.getElementById("laPenaltyRelief");
@@ -557,10 +555,8 @@ function renderWorkspaceResults(data) {
       </div>`).join("")
     : `<div class="empty-state"><h4>Offline Mode</h4><p>Reconnect to view detailed Pakistani &amp; Sindh law sections.</p></div>`;
 
-  // Auto-written PDF & Gmail Draft
   refreshAutoOutputs();
 
-  // Next Actions & Helpful Documents (after PDF & Gmail)
   const steps = Array.isArray(data.step_by_step_action) ? data.step_by_step_action : [];
   document.getElementById("resSteps").innerHTML = steps.map((s, idx) => `
     <li class="step-item">
@@ -987,8 +983,31 @@ function renderSealedEvidenceList() {
 }
 
 // ============================================================================
-// Matched Advocates & Optional Sharing
+// Legal Aid / Bar Association Directory Cards (Address/Copy + Call Now) & Sharing
 // ============================================================================
+async function copyAdvocateCardInfo(btnEl) {
+  if (!btnEl) return;
+  const name = btnEl.dataset.name || "";
+  const barId = btnEl.dataset.barId || "";
+  const address = btnEl.dataset.address || "";
+  const phone = btnEl.dataset.phone || "";
+  const text = [
+    name,
+    barId ? `Bar ID: ${barId}` : "",
+    address ? `Address: ${address}` : "",
+    phone ? `Phone: ${phone}` : ""
+  ].filter(Boolean).join("\n");
+
+  try {
+    await navigator.clipboard.writeText(text);
+    const prev = btnEl.textContent;
+    btnEl.textContent = "Copied!";
+    setTimeout(() => { btnEl.textContent = prev; }, 1800);
+  } catch {
+    showAlert(address || name, "info");
+  }
+}
+
 async function loadRecommendedAdvocates({ province, district, tehsilOrArea, practiceArea }) {
   const listEl = document.getElementById("advocatesList");
   listEl.innerHTML = `<p class="muted-xs">Checking local legal aid &amp; available advocates for ${escapeHtml(district)}, ${escapeHtml(province)}...</p>`;
@@ -1009,32 +1028,40 @@ async function loadRecommendedAdvocates({ province, district, tehsilOrArea, prac
       return;
     }
 
-    listEl.innerHTML = advocates.map((adv) => `
-      <article class="advocate-card">
-        <div class="advocate-top">
-          <div>
-            <span class="emerald-badge">${escapeHtml(adv.matchReason)}</span>
-            <h4>${escapeHtml(adv.name)}</h4>
-            <p class="advocate-meta">Bar ID: <code class="mono-code">${escapeHtml(adv.barCouncilId)}</code> • Languages: ${escapeHtml((adv.languages || []).join(", "))}</p>
-            <p class="advocate-addr">${escapeHtml(adv.chamberAddress)}</p>
+    listEl.innerHTML = advocates.map((adv) => {
+      const telRaw = String(adv.phone || adv.helpline || "").trim();
+      const telClean = telRaw.replace(/[^0-9+]/g, "");
+      const hasPhone = telClean.length >= 2;
+
+      return `
+        <article class="advocate-card">
+          <div class="advocate-top">
+            <div>
+              <span class="emerald-badge">${escapeHtml(adv.matchReason)}</span>
+              <h4>${escapeHtml(adv.name)}</h4>
+              <p class="advocate-meta">Bar ID: <code class="mono-code">${escapeHtml(adv.barCouncilId)}</code> • Languages: ${escapeHtml((adv.languages || []).join(", "))}</p>
+              <p class="advocate-addr">${escapeHtml(adv.chamberAddress)}</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button
+                type="button"
+                class="btn btn-secondary"
+                data-name="${escapeHtml(adv.name)}"
+                data-bar-id="${escapeHtml(adv.barCouncilId)}"
+                data-address="${escapeHtml(adv.chamberAddress)}"
+                data-phone="${escapeHtml(telRaw)}"
+                onclick="copyAdvocateCardInfo(this)"
+              >Copy Address</button>
+              ${hasPhone ? `<a href="tel:${escapeHtml(telClean)}" class="btn btn-call-now">📞 Call Now (${escapeHtml(telRaw)})</a>` : ""}
+            </div>
           </div>
-          <div>
-            <button type="button" class="btn btn-navy" data-adv-id="${escapeHtml(adv.id)}" data-adv-name="${escapeHtml(adv.name)}" onclick="selectAdvocateFromBtn(this)">
-              Share With Consent
-            </button>
-          </div>
-        </div>
-        <div class="anti-solicitation-box">${escapeHtml(adv.antiSolicitationDisclosure)}</div>
-      </article>
-    `).join("");
+          <div class="anti-solicitation-box">${escapeHtml(adv.antiSolicitationDisclosure)}</div>
+        </article>
+      `;
+    }).join("");
   } catch (err) {
     listEl.innerHTML = `<div class="alert-box"><span>${escapeHtml(err?.message || "Could not load advocate list.")}</span></div>`;
   }
-}
-
-async function selectAdvocateFromBtn(btnEl) {
-  document.getElementById("consentToggle").checked = true;
-  await handleConsentToggle(btnEl?.dataset?.advId || null, btnEl?.dataset?.advName || null);
 }
 
 async function handleConsentToggle(advocateId = null, advocateName = null) {

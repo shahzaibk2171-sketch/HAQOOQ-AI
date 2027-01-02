@@ -36,21 +36,17 @@ function createAuditEntry({ actor, actorRole, action, details, consentTokenSnaps
   };
 }
 
-/**
- * Robust jurisdiction resolver supporting flat fields (province, district, city),
- * nested jurisdiction object (jurisdiction.province, jurisdiction.district),
- * and merged sources.
- */
 function sanitizeJurisdiction(rawInput = {}) {
-  const source =
+  const nested =
     rawInput && typeof rawInput.jurisdiction === "object" && rawInput.jurisdiction !== null
-      ? { ...rawInput, ...rawInput.jurisdiction }
-      : (rawInput || {});
+      ? rawInput.jurisdiction
+      : {};
+  const merged = { ...(rawInput && typeof rawInput === "object" ? rawInput : {}), ...nested };
 
-  const province = String(source.province || "").trim().slice(0, 60);
-  const district = String(source.district || source.city || "").trim().slice(0, 80);
-  const city = String(source.city || source.district || "").trim().slice(0, 80);
-  const tehsilOrArea = String(source.tehsilOrArea || source.area || "").trim().slice(0, 100);
+  const province = String(merged.province || "").trim().slice(0, 60);
+  const district = String(merged.district || merged.city || "").trim().slice(0, 80);
+  const city = String(merged.city || merged.district || "").trim().slice(0, 80);
+  const tehsilOrArea = String(merged.tehsilOrArea || merged.area || "").trim().slice(0, 100);
 
   if (!province || !district) {
     return { ok: false, error: "Jurisdiction requires both province and district/city." };
@@ -60,18 +56,6 @@ function sanitizeJurisdiction(rawInput = {}) {
     ok: true,
     value: { province, district, city, tehsilOrArea }
   };
-}
-
-function sanitizeAttachments(rawAttachments) {
-  if (!Array.isArray(rawAttachments)) return [];
-  return rawAttachments.slice(0, 10).map((f) => ({
-    fileName: String(f?.fileName || "document").trim().slice(0, 160),
-    mimeType: String(f?.mimeType || "application/octet-stream").trim().slice(0, 100),
-    sizeBytes: Math.max(0, Number(f?.sizeBytes || 0)),
-    sha256: String(f?.sha256 || "").trim().slice(0, 64),
-    documentType: String(f?.documentType || "supporting_document").trim().slice(0, 60),
-    uploadedAt: f?.uploadedAt || new Date().toISOString()
-  }));
 }
 
 function validateIncidentDate(dateStr) {
@@ -138,14 +122,14 @@ function enrichAnalysisForChamber(analysis = {}, practiceArea = "civil") {
 }
 
 function buildNewCaseRecord(input = {}) {
-  const safeInput = input || {};
+  const safeInput = input && typeof input === "object" ? input : {};
   const practiceArea = PRACTICE_AREAS.includes(safeInput.practiceArea) ? safeInput.practiceArea : "civil";
 
-  // Support both flat fields ({ province, district, city }) and nested ({ jurisdiction: { province, district } })
   const jCheck = sanitizeJurisdiction(safeInput);
   if (!jCheck.ok) return jCheck;
 
-  const dCheck = validateIncidentDate(safeInput.incidentDate);
+  const dateInput = safeInput.incidentDate || new Date().toISOString().slice(0, 10);
+  const dCheck = validateIncidentDate(dateInput);
   if (!dCheck.ok) return dCheck;
 
   const narrative = String(safeInput.narrative || "").trim();
@@ -169,7 +153,7 @@ function buildNewCaseRecord(input = {}) {
     urgencyLevel: emergency.level,
     emergencyProtocol: emergency,
     narrative,
-    attachments: sanitizeAttachments(safeInput.attachments),
+    attachments: [],
     analysis: enrichedAnalysis,
     consentGiven: false,
     consentToken: null,
@@ -195,7 +179,7 @@ function buildNewCaseRecord(input = {}) {
         actor: "citizen_intake",
         actorRole: "citizen",
         action: "CASE_CREATED",
-        details: `Case initialized in ${jCheck.value.district}, ${jCheck.value.province} under ${practiceArea}.`
+        details: `Text-only case initialized in ${jCheck.value.district}, ${jCheck.value.province} under ${practiceArea}.`
       })
     ]
   };
@@ -209,7 +193,6 @@ module.exports = {
   generateConsentToken,
   createAuditEntry,
   sanitizeJurisdiction,
-  sanitizeAttachments,
   validateIncidentDate,
   detectEmergencyPriority,
   enrichAnalysisForChamber,

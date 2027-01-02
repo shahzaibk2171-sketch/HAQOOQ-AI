@@ -327,6 +327,8 @@ html, body {
 .banner-error { background: var(--crimson-soft); border-color: #fecaca; color: #991b1b; }
 .banner-success { background: var(--emerald-soft); border-color: #a7f3d0; color: #065f46; }
 .banner-warn { background: var(--gold-soft); border-color: #fde68a; color: #92400e; }
+.banner-info { background: var(--surface-alt); border-color: var(--border-strong); color: var(--ink); }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .banner-close { border: none; background: transparent; font-size: 18px; cursor: pointer; color: inherit; }
 
 .module-viewport { padding: 20px 22px 36px; display: grid; gap: 18px; align-content: start; }

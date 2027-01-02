@@ -34,7 +34,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.hidden { display: none !important; }
+[hidden],
+.hidden {
+  display: none !important;
+}
 .container { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 16px; }
 .citizen-col { max-width: 860px; }
 .main-content { flex: 1; }

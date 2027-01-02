@@ -420,8 +420,153 @@
     </div>
   </aside>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- Citizen Account Drawer (Strict Role Separation — Zero Chamber Access) -->
+  <div id="citizenAuthDrawerBackdrop" class="sheet-backdrop hidden no-print" onclick="closeCitizenAuthDrawer()"></div>
+  <aside id="citizenAuthDrawer" class="right-sheet hidden no-print" role="dialog" aria-modal="true" aria-label="Citizen Account">
+    <div class="sheet-header">
+      <div>
+        <span class="emerald-badge">Citizen Account • Text-Only</span>
+        <h3>HaqooqAI Citizen Portal</h3>
+        <p class="sheet-sub">Optional account to keep your citizen profile &amp; language preferences</p>
+      </div>
+      <button type="button" class="sheet-close" onclick="closeCitizenAuthDrawer()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="sheet-body">
+      <div id="citizenAuthTabs" class="citizen-auth-tabs" role="tablist" aria-label="Citizen Authentication Mode">
+        <button type="button" id="citTabSignIn" class="citizen-auth-tab active" role="tab" aria-selected="true" onclick="switchCitizenAuthTab('signin')">Sign In</button>
+        <button type="button" id="citTabSignUp" class="citizen-auth-tab" role="tab" aria-selected="false" onclick="switchCitizenAuthTab('signup')">Create Account</button>
+      </div>
+
+      <div id="citizenAuthAlert" class="citizen-banner hidden" role="alert"></div>
+
+      <!-- CITIZEN SIGN IN -->
+      <form id="citSignInForm" class="citizen-form-stack" onsubmit="handleCitizenSignIn(event)">
+        <div class="form-field">
+          <label for="citLoginEmail">Email Address</label>
+          <input id="citLoginEmail" type="email" required autocomplete="email" placeholder="name@example.com" />
+        </div>
+        <div class="form-field">
+          <label for="citLoginPassword">Password</label>
+          <div class="citizen-pw-group">
+            <input id="citLoginPassword" type="password" required autocomplete="current-password" minlength="8" placeholder="Enter your password" />
+            <button type="button" class="citizen-pw-toggle" onclick="toggleCitizenPassword('citLoginPassword', this)" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="citizen-link-btn" onclick="switchCitizenAuthTab('forgot')">Forgot Password?</button>
+        </div>
+        <button type="submit" id="citLoginSubmitBtn" class="btn btn-emerald full-width">
+          <span id="citLoginSpinner" class="spinner hidden"></span>
+          <span id="citLoginBtnLabel">Sign In as Citizen</span>
+        </button>
+      </form>
+
+      <!-- CITIZEN FORGOT PASSWORD -->
+      <form id="citForgotForm" class="citizen-form-stack hidden" onsubmit="handleCitizenForgotPassword(event)">
+        <p class="muted-xs" style="margin:0;">Enter your registered email to receive a password reset link.</p>
+        <div class="form-field">
+          <label for="citResetEmail">Registered Email</label>
+          <input id="citResetEmail" type="email" required autocomplete="email" placeholder="name@example.com" />
+        </div>
+        <div>
+          <button type="button" class="citizen-link-btn" onclick="switchCitizenAuthTab('signin')">&larr; Back to Sign In</button>
+        </div>
+        <button type="submit" id="citResetSubmitBtn" class="btn btn-navy full-width">
+          <span id="citResetSpinner" class="spinner hidden"></span>
+          <span id="citResetBtnLabel">Send Reset Email</span>
+        </button>
+      </form>
+
+      <!-- CITIZEN SIGN UP -->
+      <form id="citSignUpForm" class="citizen-form-stack hidden" onsubmit="handleCitizenSignUp(event)">
+        <div class="form-field">
+          <label for="citRegFullName">Full Name <span class="req">*</span></label>
+          <input id="citRegFullName" type="text" required minlength="2" placeholder="e.g. Muhammad Ali" />
+        </div>
+        <div class="form-field">
+          <label for="citRegEmail">Email Address <span class="req">*</span></label>
+          <input id="citRegEmail" type="email" required autocomplete="email" placeholder="name@example.com" />
+        </div>
+        <div class="form-field">
+          <label for="citRegPassword">Password (min 8 chars) <span class="req">*</span></label>
+          <div class="citizen-pw-group">
+            <input id="citRegPassword" type="password" required autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" />
+            <button type="button" class="citizen-pw-toggle" onclick="toggleCitizenPassword('citRegPassword', this)" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="citRegConfirmPassword">Confirm Password <span class="req">*</span></label>
+          <div class="citizen-pw-group">
+            <input id="citRegConfirmPassword" type="password" required autocomplete="new-password" minlength="8" placeholder="Re-enter password" />
+            <button type="button" class="citizen-pw-toggle" onclick="toggleCitizenPassword('citRegConfirmPassword', this)" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <div class="intake-grid">
+          <div class="form-field">
+            <label for="citRegProvince">Province</label>
+            <select id="citRegProvince" class="select-input">
+              <option value="Sindh">Sindh</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Islamabad">Islamabad (ICT)</option>
+              <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
+              <option value="Balochistan">Balochistan</option>
+              <option value="Azad Kashmir">Azad Kashmir</option>
+              <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="citRegDistrict">City / District</label>
+            <input id="citRegDistrict" type="text" placeholder="e.g. Hyderabad, Lahore" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="citRegLanguage">Preferred Language</label>
+          <select id="citRegLanguage" class="select-input">
+            <option value="en">English</option>
+            <option value="ur">Roman Urdu / Urdu</option>
+          </select>
+        </div>
+        <label class="consent-switch-label" style="font-size:12px;">
+          <input id="citRegAttestation" type="checkbox" required />
+          <span>I understand HaqooqAI is text-only legal screening (no CNIC/file uploads) and does not establish an advocate-client relationship.</span>
+        </label>
+        <button type="submit" id="citRegSubmitBtn" class="btn btn-emerald full-width">
+          <span id="citRegSpinner" class="spinner hidden"></span>
+          <span id="citRegBtnLabel">Create Citizen Account</span>
+        </button>
+      </form>
+
+      <!-- SIGNED-IN CITIZEN PROFILE VIEW -->
+      <div id="citizenProfileView" class="citizen-form-stack hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="citStatusPill" class="emerald-badge">Active Citizen</span>
+          <span id="citProfileId" class="muted-xs mono-code"></span>
+        </div>
+
+        <div class="citizen-account-grid">
+          <div><span>Full Name</span><strong id="citPvName">—</strong></div>
+          <div><span>Email</span><strong id="citPvEmail">—</strong></div>
+          <div><span>Province</span><strong id="citPvProvince">—</strong></div>
+          <div><span>City / District</span><strong id="citPvDistrict">—</strong></div>
+          <div><span>Language</span><strong id="citPvLang">—</strong></div>
+          <div><span>Role</span><strong>Citizen (Text-Only)</strong></div>
+        </div>
+
+        <div id="citProfileAlert" class="citizen-banner hidden"></div>
+
+        <button type="button" id="citLogoutBtn" class="btn btn-danger-solid full-width" onclick="citizenLogout()">Sign Out</button>
+      </div>
+    </div>
+  </aside>
+  
+ <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous"></script>
-  <script src="./app.js"></script>>
+  <script src="./app.js"></script>
+  <script>
+    window.__HAQOOQ_SUPABASE_URL__ = "https://ydswoeracsdmytongcfe.supabase.co";
+    window.__HAQOOQ_SUPABASE_ANON_KEY__ = "sb_publishable_lQtxhqxBMwapbUY56PALxA_USJmicAi";
+  </script>
+  <script type="module" src="./citizen-auth-ui.js"></script>
 </body>
 </html>

@@ -301,7 +301,8 @@ function renderApprovedShell(user, profile) {
     els.userCard.appendChild(metaEl);
   }
 
-  setVisible(els.approvalsBtn, profile.verified_role === "senior_advocate");
+  const isPlatformAdmin = user?.app_metadata?.role === "admin";
+setVisible(els.approvalsBtn, isPlatformAdmin);
 
   if (els.activeChamberDisplay && els.activeChamberDisplay.options.length === 0) {
     const opt = document.createElement("option");

@@ -298,6 +298,104 @@ body {
 .footer { background: var(--navy); color: #cbd5e1; padding: 18px 0; text-align: center; border-top: 2px solid var(--gold-bright); }
 .footer-note { margin: 0; font-size: 12.5px; color: #cbd5e1; }
 
+/* Citizen Auth Drawer & Account Pill */
+.btn-account-nav {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+.btn-account-nav:hover { background: rgba(255, 255, 255, 0.2); }
+.btn-account-nav.is-signed-in {
+  background: var(--emerald-soft);
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+
+.citizen-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: #f1f5f9;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.citizen-auth-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.citizen-auth-tab.active { background: var(--navy); color: #fff; }
+
+.citizen-form-stack { display: grid; gap: 11px; }
+.citizen-pw-group { position: relative; display: flex; align-items: center; }
+.citizen-pw-group input { padding-right: 58px; }
+.citizen-pw-toggle {
+  position: absolute;
+  right: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.citizen-pw-toggle:hover { color: var(--navy); border-color: var(--border-strong); }
+
+.citizen-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold);
+  cursor: pointer;
+}
+.citizen-link-btn:hover { text-decoration: underline; }
+
+.citizen-banner {
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--navy);
+  display: grid;
+  gap: 8px;
+}
+.citizen-banner.error { background: var(--danger-soft); border-color: #fecaca; color: #991b1b; }
+.citizen-banner.success { background: var(--emerald-soft); border-color: #a7f3d0; color: #065f46; }
+.citizen-banner.warn { background: var(--gold-soft); border-color: #fde68a; color: #78350f; }
+
+.citizen-account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.citizen-account-grid span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.citizen-account-grid strong { font-size: 13px; color: var(--navy); word-break: break-word; }
+
 @media (max-width: 899px) {
   .right-sheet, .right-sheet.wide-sheet {
     top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 88vh;

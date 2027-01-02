@@ -104,9 +104,8 @@
 
           <div class="details-strip">
             <div class="form-field"><label for="applicantName">Your Name (for PDF)</label><input id="applicantName" type="text" placeholder="e.g. Muhammad Ali" oninput="refreshAutoOutputs()" /></div>
-            <div class="form-field"><label for="applicantPhone">Your Phone</label><input id="applicantPhone" type="text" placeholder="e.g. 0300-1234567" oninput="refreshAutoOutputs()" /></div>
-            <div class="form-field"><label for="applicantCnic">Your CNIC (optional)</label><input id="applicantCnic" type="text" placeholder="e.g. 41304-1234567-1" oninput="refreshAutoOutputs()" /></div>
-            <div class="form-field"><label for="opposingPartyInput">Other Person / Office</label><input id="opposingPartyInput" type="text" placeholder="e.g. Landlord / Company / HESCO" oninput="refreshAutoOutputs()" /></div>
+            <div class="form-field"><label for="applicantPhone">Your Phone (optional)</label><input id="applicantPhone" type="text" placeholder="e.g. 0300-1234567" oninput="refreshAutoOutputs()" /></div>
+            <div class="form-field"><label for="opposingPartyInput">Other Person / Office (optional)</label><input id="opposingPartyInput" type="text" placeholder="e.g. Landlord / Company / HESCO" oninput="refreshAutoOutputs()" /></div>
           </div>
 
           <div class="analyzer-top-bar" style="margin-top:12px;">
@@ -126,8 +125,19 @@
             <div id="chipsContainer" class="chips-list"></div>
           </div>
 
+          <div style="margin-top:14px;padding:10px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:9px;">
+            <p class="privacy-note" style="margin:0 0 8px;color:var(--navy);font-weight:600;">
+              For privacy and legal safety, do not upload CNIC photos, FIR copies, or documents. This intake is for initial text screening only.
+            </p>
+            <label class="consent-switch-label" style="font-size:12.5px;">
+              <input type="checkbox" id="intakeConsentCheck" checked onchange="clearFieldError('errConsent')" />
+              <span>I understand this is initial text screening only and does not replace advice from a licensed advocate.</span>
+            </label>
+            <span id="errConsent" class="field-error hidden"></span>
+          </div>
+
           <div class="intake-footer">
-            <span id="privacyLine" class="privacy-note">Works completely standalone — sharing is always optional and off by default.</span>
+            <span id="privacyLine" class="privacy-note">Text-only screening — no files or document photos are uploaded.</span>
             <button type="button" id="analyzeBtn" class="btn btn-emerald btn-lg" onclick="analyzeIssue()">
               <span id="analyzeIcon">✦</span>
               <span id="analyzeSpinner" class="spinner hidden"></span>
@@ -135,7 +145,7 @@
             </button>
           </div>
         </div>
-
+        
         <div id="citizenSavedPanel" class="card intake-card hidden">
           <div class="section-head" style="margin-bottom:10px;">
             <div>
@@ -291,32 +301,15 @@
         </div>
       </div>
 
-      <div id="nextActionsCard" class="card no-print">
+     <div id="nextActionsCard" class="card no-print">
         <div class="section-head">
           <div>
-            <span class="emerald-badge">Next Actions &amp; Documents</span>
+            <span class="emerald-badge">Next Actions</span>
             <h3 id="lblChecklistTitle">Step-by-Step Next Actions</h3>
           </div>
         </div>
 
-        <ol id="resSteps" class="steps-list" style="margin-bottom:14px;"></ol>
-
-        <div class="box-label" style="margin-bottom:6px;">Helpful Documents &amp; Receipts to Keep Ready</div>
-        <ol id="docReadinessChecklist" class="steps-list" style="margin-bottom:14px;"></ol>
-
-        <div class="vault-subpanel">
-          <div style="margin-bottom:8px;">
-            <strong>Optional Receipt / Document Check (PDF, JPG, PNG, WEBP &le; 4 MB)</strong>
-            <p class="muted-xs" style="margin:2px 0 0;">Create a check code on your device or save a sealed fingerprint to your case.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-            <input id="vaultFileUploadInput" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple onchange="handleVaultFilesPreview(event)" style="font-size:12px;" />
-            <button type="button" id="sealVaultBtn" class="btn btn-navy" onclick="uploadSelectedToVault()">Save Fingerprint to Case</button>
-          </div>
-          <span id="errVaultFile" class="field-error hidden"></span>
-          <div id="localHashPreviewList" class="list-stack"></div>
-          <div id="sealedEvidenceList" class="list-stack" style="margin-top:8px;"></div>
-        </div>
+        <ol id="resSteps" class="steps-list"></ol>
       </div>
     </section>
 

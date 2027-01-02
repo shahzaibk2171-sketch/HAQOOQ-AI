@@ -5,83 +5,255 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#0F172A" />
-  <title>HaqooqAI — Advocate Chamber OS</title>
+  <!-- Optional runtime override for Supabase credentials -->
+  <meta name="supabase-url" content="https://loanezexzflzampdnpme.supabase.co" />
+  <meta name="supabase-anon-key" content="sb_publishable_GoFIAqnJVDCjIMaeEqrlBw_UMMZCXQG" />
+  <title>Haqooq AI — Advocate Chamber • All Pakistan</title>
+
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./chamber.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
-  <!-- Login Surface (Clean Editorial Light Gate, Zero Dark Flash) -->
-  <section id="chamberLoginView" class="login-shell">
-    <div class="login-card">
-      <div class="login-brand">
-        <img src="./logo.png" alt="HaqooqAI" class="login-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
-        <span class="login-logo-fallback" style="display:none;">⚖</span>
+  <!-- Executive Chamber Top Bar (Auth & Pending Views) -->
+  <header id="publicChamberHeader" class="exec-topbar">
+    <div class="exec-topbar-inner">
+      <div class="exec-brand">
+        <img src="./logo.png" alt="Haqooq AI" class="exec-logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" />
+        <span class="exec-logo-fallback" style="display:none;" aria-hidden="true">⚖</span>
         <div>
-          <div class="login-brand-name">HAQOOQ-AI <span class="badge-gold">CHAMBER OS</span></div>
-          <p class="login-brand-sub">Sindh &amp; All-Pakistan Partner-Grade Legal Workspace</p>
+          <div class="exec-brand-name">Haqooq AI <span class="badge-gold">ADVOCATE CHAMBER • ALL PAKISTAN</span></div>
+          <p class="exec-brand-sub">Strictly Licensed Pakistani Advocates, Senior Counsel &amp; Chamber Clerks</p>
         </div>
       </div>
+      <div class="exec-status-pill">
+        <span class="status-dot-gold"></span>
+        <span>Text-Only • Verified Access</span>
+      </div>
+    </div>
+  </header>
 
-     <h1 class="login-title">Sign In to Advocate Chamber</h1>
-      <p class="login-desc">Standalone tenant-isolated workspace via <code class="mono">chamberId</code>. Only chamber-owned matters appear in your docket.</p>
+  <!-- 1. AUTHENTICATION SHELL (Sign In | Advocate Registration | Reset Password) -->
+  <main id="chamberLoginView" class="auth-shell">
+    <div class="auth-split-card">
+      <!-- Left Trust & Compliance Panel -->
+      <section class="auth-aside" aria-label="Chamber Security & Jurisdiction Scope">
+        <span class="badge-gold">ALL PAKISTAN BAR JURISDICTIONS</span>
+        <h1 class="auth-aside-title">Executive Legal Chamber Portal</h1>
+        <p class="auth-aside-copy">
+          Private, role-gated workspace for enrolled Pakistani advocates and chamber clerks across Supreme Court, High Courts, and District Bars nationwide.
+        </p>
 
-      <div id="chamberLoginError" class="banner banner-error hidden" role="alert"></div>
+        <ul class="auth-trust-list">
+          <li>
+            <strong>All-Pakistan Bar Coverage</strong>
+            <span>Pakistan Bar Council, Sindh, Punjab, Islamabad, Khyber Pakhtunkhwa, Balochistan, AJK &amp; Gilgit-Baltistan.</span>
+          </li>
+          <li>
+            <strong>Mandatory Senior Advocate Verification</strong>
+            <span>New advocate registrations enter <code class="mono">pending_verification</code> and remain locked from active dockets until approved.</span>
+          </li>
+          <li>
+            <strong>Text-Only • Zero File Uploads</strong>
+            <span>No CNIC photos, scanned licenses, or binary documents are collected or stored.</span>
+          </li>
+          <li>
+            <strong>No Citizen Contact</strong>
+            <span>Strictly internal chamber operations — zero citizen chat or public lawyer solicitation.</span>
+          </li>
+        </ul>
+      </section>
 
-      <form onsubmit="handleChamberLogin(event)" class="form-stack">
-        <div class="field">
-          <label for="chamberIdInput">Chamber ID (Tenant)</label>
-          <input id="chamberIdInput" type="text" required value="chamber-default" placeholder="e.g. chamber-default or chm-hyd-sindh" />
+      <!-- Right Form Panel -->
+      <section class="auth-form-pane">
+        <div class="auth-tabs" role="tablist" aria-label="Chamber Authentication Mode">
+          <button type="button" id="authTabSignIn" class="auth-tab active" role="tab" aria-selected="true" onclick="switchAuthTab('signin')">Sign In</button>
+          <button type="button" id="authTabSignUp" class="auth-tab" role="tab" aria-selected="false" onclick="switchAuthTab('signup')">Advocate Registration</button>
         </div>
-        <div class="field">
-          <label for="chamberEmail">Advocate / Clerk Email</label>
-          <input id="chamberEmail" type="email" required placeholder="senior.advocate@chamber.pk" />
-        </div>
-        <div class="field">
-          <label for="chamberPasscode">Chamber Access Key / Password</label>
-          <input id="chamberPasscode" type="password" required placeholder="Enter CHAMBER_ACCESS_KEY or user password" />
-        </div>
-        <div class="field">
-          <label for="chamberRoleSelect">Chamber Role (RBAC)</label>
-          <select id="chamberRoleSelect">
-            <option value="senior_advocate">Senior Advocate (Full Statutory Override, Billing &amp; Export)</option>
-            <option value="associate_advocate">Associate Advocate (Verification, Conflict Gate &amp; Billing)</option>
-            <option value="chamber_clerk">Chamber Clerk (Cause List, Tasks, Expenses &amp; Draft Receipts)</option>
-          </select>
-        </div>
-        <button type="submit" id="chamberLoginBtn" class="btn btn-primary btn-block">Authenticate Chamber Session</button>
-      </form>
 
-      <div class="login-footer">
-       <span class="muted-xs">Standalone Chamber OS</span>
-        <span class="mono muted-xs">HttpOnly HMAC Session</span>
+        <div id="chamberAuthAlert" class="banner hidden" role="alert"></div>
+
+        <!-- SIGN IN TAB -->
+        <form id="signInForm" class="form-stack" onsubmit="handleAdvocateSignIn(event)">
+          <div class="field">
+            <label for="loginEmail">Official Chamber Email</label>
+            <input id="loginEmail" type="email" required autocomplete="email" placeholder="advocate@chamber.pk" />
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="password-group">
+              <input id="loginPassword" type="password" required autocomplete="current-password" minlength="8" placeholder="Enter your password" />
+              <button type="button" class="pw-toggle-btn" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <div class="auth-inline-row">
+            <button type="button" id="forgotPasswordBtn" class="link-btn" onclick="switchAuthTab('forgot')">Forgot Password?</button>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">
+            <span class="btn-spinner hidden" id="loginSpinner"></span>
+            <span id="loginBtnLabel">Sign In to Chamber</span>
+          </button>
+        </form>
+
+        <!-- FORGOT PASSWORD TAB -->
+        <form id="forgotPasswordForm" class="form-stack hidden" onsubmit="handleForgotPassword(event)">
+          <p class="muted-sm" style="margin:0;">Enter your registered chamber email to receive a Supabase password reset link.</p>
+          <div class="field">
+            <label for="resetEmail">Registered Chamber Email</label>
+            <input id="resetEmail" type="email" required autocomplete="email" placeholder="advocate@chamber.pk" />
+          </div>
+          <div class="auth-inline-row" style="justify-content:space-between;">
+            <button type="button" class="link-btn" onclick="switchAuthTab('signin')">&larr; Back to Sign In</button>
+          </div>
+          <button type="submit" id="resetSubmitBtn" class="btn btn-primary btn-block">
+            <span class="btn-spinner hidden" id="resetSpinner"></span>
+            <span id="resetBtnLabel">Send Password Reset Email</span>
+          </button>
+        </form>
+
+        <!-- ADVOCATE REGISTRATION TAB -->
+        <form id="signUpForm" class="form-stack hidden" onsubmit="handleAdvocateSignUp(event)">
+          <div class="form-grid">
+            <div class="field">
+              <label for="regFullName">Full Name (as on Bar License)</label>
+              <input id="regFullName" type="text" required minlength="3" placeholder="e.g. Tariq Mahmood Advocate" />
+            </div>
+            <div class="field">
+              <label for="regEmail">Official Chamber Email</label>
+              <input id="regEmail" type="email" required autocomplete="email" placeholder="tariq@chamber.pk" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="regPassword">Password (min 8 chars)</label>
+              <div class="password-group">
+                <input id="regPassword" type="password" required autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" />
+                <button type="button" class="pw-toggle-btn" onclick="togglePasswordVisibility('regPassword', this)" aria-label="Show password">Show</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="regConfirmPassword">Confirm Password</label>
+              <div class="password-group">
+                <input id="regConfirmPassword" type="password" required autocomplete="new-password" minlength="8" placeholder="Re-enter password" />
+                <button type="button" class="pw-toggle-btn" onclick="togglePasswordVisibility('regConfirmPassword', this)" aria-label="Show password">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="regBarCouncil">Bar Council Jurisdiction</label>
+              <select id="regBarCouncil" required>
+                <option value="">Select Bar Council...</option>
+                <option value="Pakistan Bar Council (PBC)">Pakistan Bar Council (PBC)</option>
+                <option value="Sindh Bar Council (SBC)">Sindh Bar Council (SBC)</option>
+                <option value="Punjab Bar Council (PbBC)">Punjab Bar Council (PbBC)</option>
+                <option value="Islamabad Bar Council (IBC)">Islamabad Bar Council (IBC)</option>
+                <option value="Khyber Pakhtunkhwa Bar Council (KPBC)">Khyber Pakhtunkhwa Bar Council (KPBC)</option>
+                <option value="Balochistan Bar Council (BBC)">Balochistan Bar Council (BBC)</option>
+                <option value="Azad Jammu & Kashmir Bar Council">Azad Jammu &amp; Kashmir Bar Council</option>
+                <option value="Gilgit-Baltistan Bar Council">Gilgit-Baltistan Bar Council</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="regLicenseNumber">Bar Enrollment / License Number</label>
+              <input id="regLicenseNumber" type="text" required minlength="3" placeholder="e.g. SBC-HC-44120" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="regRequestedRole">Requested Chamber Role</label>
+              <select id="regRequestedRole" required>
+                <option value="associate_advocate">Associate Advocate</option>
+                <option value="senior_advocate">Senior Advocate</option>
+                <option value="chamber_clerk">Chamber Clerk</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="regPracticeCity">Primary Practice City</label>
+              <input id="regPracticeCity" type="text" required placeholder="e.g. Lahore, Karachi, Islamabad, Hyderabad, Peshawar" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regPracticeAreas">Primary Practice Areas (Text-Only)</label>
+            <input id="regPracticeAreas" type="text" required placeholder="e.g. Constitutional Writs, Civil, Criminal, Corporate, Family" />
+          </div>
+
+          <div class="field">
+            <label for="regChamberNotes">Verification Notes (Optional — Text-Only)</label>
+            <textarea id="regChamberNotes" rows="2" placeholder="High Court enrollment year, bench location, or senior partner reference..."></textarea>
+          </div>
+
+          <label class="attestation-check">
+            <input id="regAttestation" type="checkbox" required />
+            <span>I confirm my bar credentials are accurate, no files are uploaded, and I will not initiate direct citizen contact through this portal.</span>
+          </label>
+
+          <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-block">
+            <span class="btn-spinner hidden" id="regSpinner"></span>
+            <span id="regBtnLabel">Submit Advocate Registration</span>
+          </button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- 2. PENDING / REJECTED VERIFICATION GATE (No Case Queues Visible) -->
+  <section id="pendingVerificationView" class="auth-shell hidden" aria-label="Verification Gate">
+    <div class="pending-card">
+      <div class="pending-head">
+        <span id="pendingStatusPill" class="pill pill-pending">Pending Verification</span>
+        <span class="muted-xs mono" id="pendingProfileId"></span>
+      </div>
+      <h1 id="pendingTitle" class="login-title">Advocate Verification Required</h1>
+      <p id="pendingMessage" class="login-desc">
+        Your registration is currently under review by an approved Senior Advocate / Chamber Administrator. Case dockets, cause lists, and conflict queues remain locked until your bar credentials are approved.
+      </p>
+
+      <div class="pending-details-grid">
+        <div><span>Full Name</span><strong id="pvName">—</strong></div>
+        <div><span>Chamber Email</span><strong id="pvEmail">—</strong></div>
+        <div><span>Bar Council</span><strong id="pvBarCouncil">—</strong></div>
+        <div><span>License Number</span><strong id="pvLicense" class="mono">—</strong></div>
+        <div><span>Requested Role</span><strong id="pvRole">—</strong></div>
+        <div><span>Primary Practice City</span><strong id="pvCity">—</strong></div>
+      </div>
+
+      <div id="pendingAlert" class="banner hidden" style="margin-top:12px;"></div>
+
+      <div class="pending-actions">
+        <button type="button" class="btn btn-secondary" onclick="refreshVerificationStatus()">Refresh Status</button>
+        <button type="button" class="btn btn-danger" onclick="chamberLogout()">Sign Out</button>
       </div>
     </div>
   </section>
 
-  <!-- Authenticated Chamber OS App Shell -->
+  <!-- 3. APPROVED CHAMBER WORKSPACE SHELL (All Existing Chamber Hooks Preserved) -->
   <div id="chamberAppShell" class="app-shell hidden">
-    <!-- Mobile Sidebar Backdrop -->
     <div id="sidebarBackdrop" class="sidebar-backdrop hidden" onclick="toggleMobileSidebar(false)"></div>
 
-    <!-- Fixed Left Sidebar (260px Desktop, Drawer on Mobile) -->
     <aside id="chamberSidebar" class="sidebar" aria-label="Chamber Navigation">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <img src="./logo.png" alt="HaqooqAI" class="sidebar-logo" onerror="this.style.display='none';" />
+          <img src="./logo.png" alt="Haqooq AI" class="sidebar-logo" onerror="this.style.display='none';" />
           <div>
-            <div class="sidebar-title">HAQOOQ-AI <span class="os-pill">CHAMBER OS</span></div>
-            <div class="sidebar-sub">Hyderabad / Sindh &amp; PK</div>
+            <div class="sidebar-title">Haqooq AI <span class="os-pill">CHAMBER</span></div>
+            <div class="sidebar-sub">ALL PAKISTAN • TEXT-ONLY</div>
           </div>
         </div>
         <div class="chamber-selector-box">
-          <label for="activeChamberDisplay" class="chamber-sel-label">ACTIVE CHAMBER TENANT</label>
-          <div class="chamber-sel-row">
-            <select id="activeChamberDisplay" class="chamber-sel-input" onchange="handleChamberSwitchPrompt(this.value)" title="Switch chamber requires re-authentication"></select>
-          </div>
+          <label for="activeChamberDisplay" class="chamber-sel-label">BAR COUNCIL &amp; TENANT</label>
+          <select id="activeChamberDisplay" class="chamber-sel-input" onchange="handleChamberSwitchPrompt(this.value)"></select>
         </div>
       </div>
 
@@ -109,12 +281,13 @@
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">Compliance &amp; Custody</div>
+          <div class="nav-group-label">Compliance &amp; Governance</div>
           <button type="button" class="nav-item" data-module="conflicts" onclick="navigateModule('conflicts')">
-            <span class="nav-ico">⊘</span><span>Conflict &amp; Consent Gate</span>
+            <span class="nav-ico">⊘</span><span>Conflict Gate &amp; Audit</span>
           </button>
-          <button type="button" class="nav-item" data-module="evidence" onclick="navigateModule('evidence')">
-            <span class="nav-ico">▤</span><span>Evidence Vault</span>
+          <button type="button" id="navApprovalsBtn" class="nav-item hidden" data-module="approvals" onclick="navigateModule('approvals')">
+            <span class="nav-ico">✓</span><span>Advocate Approvals</span>
+            <span id="navCountPendingAdvs" class="nav-count warn tabular hidden">0</span>
           </button>
         </div>
 
@@ -130,7 +303,7 @@
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-label">Knowledge &amp; Chamber</div>
+          <div class="nav-group-label">Precedents &amp; Profile</div>
           <button type="button" class="nav-item" data-module="drafts" onclick="navigateModule('drafts')">
             <span class="nav-ico">¶</span><span>Drafts &amp; Precedents</span>
           </button>
@@ -149,50 +322,39 @@
       </div>
     </aside>
 
-    <!-- Main Workspace Area -->
     <div class="workspace-main">
-      <!-- Top Command Bar -->
       <header class="command-bar">
         <div class="cmd-left">
           <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar(true)" aria-label="Open Navigation">☰</button>
           <div>
             <h1 id="cmdModuleTitle" class="cmd-title">Overview</h1>
-            <p id="cmdModuleSub" class="cmd-sub">Chamber command summary &amp; daily cause list</p>
+            <p id="cmdModuleSub" class="cmd-sub">ADVOCATE CHAMBER • ALL PAKISTAN</p>
           </div>
         </div>
 
         <div class="cmd-controls">
-          <div class="cmd-search-wrap">
-            <input id="globalSearchInput" type="search" class="cmd-search" placeholder="Search caseId, district, party, section... (/)" oninput="handleGlobalFilterChange()" />
-          </div>
-
-          <select id="globalMatterFilter" class="cmd-select" onchange="handleGlobalFilterChange()" aria-label="Filter by Matter or Jurisdiction">
-            <option value="">All Matters &amp; Courts</option>
-            <option value="sindh_hyd">Sindh / Hyderabad</option>
-            <option value="criminal_homicide">Criminal / Homicide</option>
-            <option value="land_encroachment">Land Encroachment</option>
+          <input id="globalSearchInput" type="search" class="cmd-search" placeholder="Search caseId, city, party, section... (/)" oninput="handleGlobalFilterChange()" />
+          <select id="globalMatterFilter" class="cmd-select" onchange="handleGlobalFilterChange()" aria-label="Filter by Matter">
+            <option value="">All Matters &amp; Courts (Pakistan)</option>
+            <option value="criminal_homicide">Criminal / Sessions</option>
+            <option value="land_encroachment">Land / Revenue</option>
             <option value="civil">Civil / Commercial</option>
             <option value="family">Family Courts</option>
             <option value="cyber_peca">Cyber / PECA 2016</option>
             <option value="consumer_labour">Consumer / Labour</option>
           </select>
-
-         <button type="button" class="btn btn-secondary" onclick="syncAndCheckHealth()">Refresh Docket</button>
-<button type="button" id="cmdPrimaryCta" class="btn btn-primary" onclick="triggerPrimaryCta()">+ Add Case</button>
-          
-          <button type="button" id="syncHealthBtn" class="health-pill" onclick="syncAndCheckHealth()" title="System Sync &amp; Health Check">
+          <button type="button" id="cmdPrimaryCta" class="btn btn-primary" onclick="triggerPrimaryCta()">+ Add Case</button>
+          <button type="button" id="syncHealthBtn" class="health-pill" onclick="syncAndCheckHealth()" title="System Health &amp; Sync">
             <span id="healthDot" class="health-dot"></span>
-            <span id="healthLabel" class="tabular">Syncing</span>
+            <span id="healthLabel" class="tabular">Verified</span>
           </button>
         </div>
       </header>
 
-      <!-- Global Error / Status Banner (Never Silent) -->
       <div id="globalAlertWrap" class="alert-wrap hidden">
         <div id="globalAlertBanner" class="banner" role="alert"></div>
       </div>
 
-      <!-- Dynamic Module Viewport -->
       <main id="moduleViewport" class="module-viewport"></main>
     </div>
   </div>
@@ -210,12 +372,12 @@
     <div id="drawerBody" class="drawer-body"></div>
   </aside>
 
-  <!-- + Add Case Modal (Creates Chamber-Owned Matter Directly) -->
+  <!-- + Add Case Modal (Strictly Text-Only) -->
   <div id="addCaseModalBackdrop" class="drawer-backdrop hidden" onclick="closeAddCaseModal()"></div>
   <div id="addCaseModal" class="case-drawer hidden" role="dialog" aria-modal="true" aria-label="Add Chamber Case">
     <div class="drawer-header">
       <div>
-        <div class="drawer-meta mono">CHAMBER-OWNED MATTER</div>
+        <div class="drawer-meta mono">TEXT-ONLY CHAMBER MATTER</div>
         <h2 class="drawer-title">+ Add Case to Active Docket</h2>
       </div>
       <button type="button" class="drawer-close" onclick="closeAddCaseModal()" aria-label="Close">&times;</button>
@@ -225,8 +387,8 @@
       <form onsubmit="submitAddChamberCase(event)" class="form-stack">
         <div class="form-grid">
           <div class="field">
-            <label for="newCaseId">Case ID (optional — auto-generated if blank)</label>
-            <input id="newCaseId" type="text" placeholder="e.g. HYD-SC-2027-014" />
+            <label for="newCaseId">Case ID (optional)</label>
+            <input id="newCaseId" type="text" placeholder="e.g. LHR-HC-2027-014" />
           </div>
           <div class="field">
             <label for="newCasePracticeArea">Practice Area</label>
@@ -242,12 +404,28 @@
         </div>
         <div class="field">
           <label for="newCaseTitle">Matter Title <span style="color:var(--crimson);">*</span></label>
-          <input id="newCaseTitle" type="text" required placeholder="e.g. Ahmed vs. Raza — Suit for Possession &amp; Injunction" />
+          <input id="newCaseTitle" type="text" required placeholder="e.g. Appellant vs. Federation — Writ Petition" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="newCaseProvince">Province / Territory</label>
+            <select id="newCaseProvince">
+              <option value="Islamabad">Islamabad (ICT)</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Sindh">Sindh</option>
+              <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
+              <option value="Balochistan">Balochistan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="newCaseDistrict">City / District</label>
+            <input id="newCaseDistrict" type="text" placeholder="e.g. Lahore, Karachi, Islamabad" />
+          </div>
         </div>
         <div class="form-grid">
           <div class="field">
             <label for="newCaseCourt">Court / Bench</label>
-            <input id="newCaseCourt" type="text" placeholder="e.g. Senior Civil Judge-I, Hyderabad" />
+            <input id="newCaseCourt" type="text" placeholder="e.g. High Court / District Judge" />
           </div>
           <div class="field">
             <label for="newCaseStatus">Status</label>
@@ -264,22 +442,6 @@
           </div>
         </div>
         <div class="field">
-
-          <div class="field">
-  <label for="caseProvince">Province</label>
-  <select id="caseProvince" name="province">
-    <option value="Sindh" selected>Sindh</option>
-    <option value="Punjab">Punjab</option>
-    <option value="Islamabad">Islamabad</option>
-    <option value="KPK">KPK</option>
-    <option value="Balochistan">Balochistan</option>
-  </select>
-</div>
-
-<div class="field">
-  <label for="caseDistrict">District / City</label>
-  <input id="caseDistrict" name="district" type="text" value="Hyderabad" placeholder="e.g. Hyderabad / Karachi" />
-</div>
           <label for="newCaseNextAction">Chamber Next Action</label>
           <input id="newCaseNextAction" type="text" placeholder="e.g. File vakalatnama &amp; interim stay application" />
         </div>
@@ -290,7 +452,7 @@
       </form>
     </div>
   </div>
-  
+
   <script src="./chamber.js"></script>
 </body>
 </html>

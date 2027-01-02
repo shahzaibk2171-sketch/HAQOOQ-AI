@@ -3,6 +3,7 @@
 // ============================================================================
 const STATE = {
   user: null,
+  chamberToken: null,
   module: "overview", // overview | docket | hearings | limitation | conflicts | evidence | billing | tasks | drafts | settings
   cases: [],
   radar: [],
@@ -107,12 +108,38 @@ function fileToBase64(file) {
   });
 }
 
-async function apiJson(url, options = {}) {
-  const resp = await fetch(url, { cache: "no-store", ...options });
-  if (resp.status === 401) {
-    showLoginGate();
-    throw Object.assign(new Error("Chamber session expired. Please sign in again."), { isAuth: true });
+async function apiJson(url, options = {}, _retried = false) {
+  const token = STATE.chamberToken || window.__HAQOOQ_CHAMBER_TOKEN__ || null;
+  const headers = { ...(options.headers || {}) };
+  if (token && !headers.Authorization && !headers.authorization) {
+    headers.Authorization = `Bearer ${token}`;
   }
+
+  const resp = await fetch(url, {
+    cache: "no-store",
+    credentials: "same-origin",
+    ...options,
+    headers
+  });
+
+  if (resp.status === 401) {
+    if (!_retried && typeof window.refreshChamberBackendSession === "function") {
+      try {
+        const refreshed = await window.refreshChamberBackendSession();
+        if (refreshed?.token) {
+          STATE.chamberToken = refreshed.token;
+          return await apiJson(url, options, true);
+        }
+      } catch {
+        // Fall through to error banner
+      }
+    }
+    throw Object.assign(
+      new Error("Chamber API session unauthorized (401). Please sign out and sign in again."),
+      { isAuth: true }
+    );
+  }
+
   const text = await resp.text();
   let data = null;
   try {
@@ -125,7 +152,6 @@ async function apiJson(url, options = {}) {
   }
   return data;
 }
-
 // ============================================================================
 // Authentication & Shell Initialization
 // ============================================================================
@@ -1842,8 +1868,16 @@ async function submitAddChamberCase(e) {
   if (btn) btn.disabled = true;
 
   try {
-    const province = (document.getElementById("caseProvince")?.value || "Sindh").trim();
-    const district = (document.getElementById("caseDistrict")?.value || "Hyderabad").trim();
+  const province = (
+      document.getElementById("newCaseProvince")?.value ||
+      document.getElementById("caseProvince")?.value ||
+      "Sindh"
+    ).trim();
+    const district = (
+      document.getElementById("newCaseDistrict")?.value ||
+      document.getElementById("caseDistrict")?.value ||
+      "Hyderabad"
+    ).trim();
 
     const data = await apiJson("/api/cases", {
       method: "POST",

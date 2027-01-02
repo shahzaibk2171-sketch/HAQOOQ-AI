@@ -282,14 +282,24 @@ function populatePendingView(user, profile) {
   );
 }
 
-function renderApprovedShell(user, profile) {
+function renderApprovedShell(user, profile, chamberSessionData = null) {
   setVisible(els.publicHeader, false);
   setVisible(els.loginView, false);
   setVisible(els.pendingView, false);
   setVisible(els.appShell, true);
 
-  const displayName = profile.full_name || user.email || "Advocate";
-  const effectiveRole = formatRoleLabel(profile.verified_role || profile.requested_role);
+  const chamberUser = chamberSessionData?.user || window.__HAQOOQ_CHAMBER_USER__ || {
+    id: user.id,
+    email: profile.email || user.email,
+    name: profile.full_name || user.email || "Advocate",
+    barLicenseNo: profile.license_number || "Verified",
+    role: profile.verified_role || profile.requested_role || "associate_advocate",
+    chamberId: "chamber-default",
+    barCouncil: profile.bar_council || "Pakistan Bar Council (PBC)"
+  };
+
+  const displayName = chamberUser.name;
+  const effectiveRole = formatRoleLabel(chamberUser.role);
 
   if (els.userCard) {
     els.userCard.innerHTML = "";
@@ -302,18 +312,25 @@ function renderApprovedShell(user, profile) {
   }
 
   const isPlatformAdmin = user?.app_metadata?.role === "admin";
-setVisible(els.approvalsBtn, isPlatformAdmin);
+  setVisible(els.approvalsBtn, isPlatformAdmin);
 
-  if (els.activeChamberDisplay && els.activeChamberDisplay.options.length === 0) {
+  if (els.activeChamberDisplay) {
+    els.activeChamberDisplay.innerHTML = "";
     const opt = document.createElement("option");
-    opt.value = profile.bar_council || "Pakistan Bar Council (PBC)";
-    opt.textContent = profile.bar_council || "Pakistan Bar Council (PBC)";
+    opt.value = chamberUser.chamberId;
+    opt.textContent = `${profile.bar_council || "Chamber"} (${chamberUser.chamberId})`;
     els.activeChamberDisplay.appendChild(opt);
   }
 
   window.dispatchEvent(
     new CustomEvent("haqooq:chamber-authenticated", {
-      detail: { user, profile, supabase }
+      detail: {
+        user: chamberUser,
+        authUser: user,
+        profile,
+        supabase,
+        token: chamberSessionData?.token || window.__HAQOOQ_CHAMBER_TOKEN__ || null
+      }
     })
   );
 }
@@ -374,6 +391,33 @@ async function fetchAdvocateProfile(userId) {
   if (error) throw error;
   return data;
 }
+
+async function exchangeSupabaseForChamberSession(accessToken) {
+  const resp = await fetch("/api/chamber-supabase-session", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: JSON.stringify({ accessToken })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.authenticated || !data?.user) {
+    throw new Error(data?.error || `Failed to establish chamber API session (HTTP ${resp.status}).`);
+  }
+  window.__HAQOOQ_CHAMBER_USER__ = data.user;
+  window.__HAQOOQ_CHAMBER_TOKEN__ = data.token;
+  return data;
+}
+
+window.refreshChamberBackendSession = async () => {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) return null;
+  return await exchangeSupabaseForChamberSession(token);
+};
 
 async function ensureAdvocateProfile(user, explicitPayload = null) {
   const existing = await fetchAdvocateProfile(user.id);
@@ -436,9 +480,12 @@ async function syncAuthenticatedState(session) {
       return;
     }
 
-    if (profile.verification_status === "approved") {
-      renderApprovedShell(session.user, profile);
+   if (profile.verification_status === "approved") {
+      const chamberSessionData = await exchangeSupabaseForChamberSession(session.access_token);
+      renderApprovedShell(session.user, profile, chamberSessionData);
     } else {
+      window.__HAQOOQ_CHAMBER_USER__ = null;
+      window.__HAQOOQ_CHAMBER_TOKEN__ = null;
       setVisible(els.publicHeader, true);
       setVisible(els.loginView, false);
       setVisible(els.pendingView, true);
@@ -845,13 +892,26 @@ async function refreshVerificationStatus() {
 
 async function chamberLogout() {
   isRecoveryMode = false;
+  window.__HAQOOQ_CHAMBER_USER__ = null;
+  window.__HAQOOQ_CHAMBER_TOKEN__ = null;
   if (supabase) {
     try {
       await supabase.auth.signOut();
     } catch {
-      // Ensure UI returns to sign-in view even if signOut network call fails
+      // Ignore Supabase signOut error
     }
   }
+  try {
+    await fetch("/api/chamber-auth", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" })
+    });
+  } catch {
+    // Ignore cookie clear error
+  }
+  window.dispatchEvent(new CustomEvent("haqooq:chamber-signed-out"));
   showLoginScreen(false);
   showAuthMode("signin");
 }

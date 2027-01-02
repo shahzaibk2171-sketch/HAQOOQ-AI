@@ -1,14 +1,11 @@
 // ============================================================================
-// HAQOOQ-AI Citizen Experience Controller (Hyderabad / Sindh & All Pakistan)
+// HAQOOQ-AI Citizen Experience Controller (Text-Only Initial Screening)
 // ============================================================================
 const SAVED_CASES_STORAGE_KEY = "haqooq_citizen_saved_cases_v1";
 
 let currentLang = "en";
 let currentCase = null;
 let currentAnalysis = null;
-let timelineEntries = [];
-let localPreviewFiles = [];
-let sealedEvidenceList = [];
 let savedHistory = [];
 let deferredInstallPrompt = null;
 let activeHelplineCat = "all";
@@ -19,42 +16,6 @@ let activeCityKey = "all";
 let activeCategoryFilter = "all";
 let allLoadedPlaces = [];
 let markerRefsById = {};
-
-const MAX_VAULT_BYTES = 4 * 1024 * 1024;
-const ALLOWED_VAULT_EXT_RE = /\.(pdf|jpe?g|png|webp)$/i;
-
-const READINESS_CHECKLISTS = {
-  criminal_homicide: [
-    "Hospital Medico-Legal Certificate (MLC) or emergency slip (if injured)",
-    "15 / 1122 call log time & names of witnesses",
-    "Copy of written application submitted to your area Police Station (SHO)"
-  ],
-  land_encroachment: [
-    "Copy of your Sale Deed / Registry, Mutation (Intiqal), or Fard",
-    "Photos showing the plot, boundary, or encroachment with dates",
-    "Copy of any prior written notice or police complaint"
-  ],
-  civil: [
-    "Original dishonoured cheque and bank return slip (if cheque issue)",
-    "Copy of agreement, invoice, or payment receipts",
-    "Your CNIC copy and any WhatsApp/SMS payment messages"
-  ],
-  family: [
-    "Copy of Nikahnama and your CNIC",
-    "Children's B-Form / Birth Certificates (for maintenance)",
-    "School fee or monthly expense receipts"
-  ],
-  cyber_peca: [
-    "Clear screenshots showing caller number, profile link, messages, and dates",
-    "JazzCash / Easypaisa / Bank Transaction ID (TID)",
-    "Reference number from your bank or 1991 FIA helpline call"
-  ],
-  consumer_labour: [
-    "Rent agreement & rent receipts, OR job letter & unpaid salary months",
-    "Purchase bill / warranty card / HESCO or Sui Gas bill copy",
-    "Any written notice, WhatsApp message, or complaint number"
-  ]
-};
 
 const HELPLINES_DIRECTORY = [
   { number: "1099", category: "rights", categoryLabel: "Free Legal Advice", title: "Ministry of Human Rights Legal Advice", desc: "Free legal guidance, human rights help, and citizen referrals.", hours: "24/7 Hotline", jurisdiction: "Nationwide" },
@@ -346,15 +307,19 @@ async function analyzeIssue() {
   clearFieldError("errDistrict");
   clearFieldError("errIncidentDate");
   clearFieldError("errNarrative");
+  clearFieldError("errConsent");
 
   const province = document.getElementById("intakeProvince")?.value.trim() || "";
   const district = document.getElementById("intakeDistrict")?.value.trim() || "";
   const area = document.getElementById("intakeArea")?.value.trim() || "";
   const practiceArea = document.getElementById("intakePracticeArea")?.value || "civil";
   const incidentDate = document.getElementById("intakeIncidentDate")?.value || "";
+  const applicantName = document.getElementById("applicantName")?.value.trim() || "";
   const narrative = document.getElementById("issueInput")?.value.trim() || "";
   const relief = document.getElementById("intakeReliefInput")?.value.trim() || "";
   const opposing = document.getElementById("opposingPartyInput")?.value.trim() || "";
+  const consentEl = document.getElementById("intakeConsentCheck");
+  const consentAccepted = consentEl ? Boolean(consentEl.checked) : true;
 
   let hasErr = false;
   if (!district) {
@@ -367,6 +332,10 @@ async function analyzeIssue() {
   }
   if (narrative.length < 10) {
     setFieldError("errNarrative", "Please write at least a sentence about what happened.");
+    hasErr = true;
+  }
+  if (!consentAccepted) {
+    setFieldError("errConsent", "Please acknowledge initial text-only screening before continuing.");
     hasErr = true;
   }
   if (hasErr) return;
@@ -400,15 +369,9 @@ async function analyzeIssue() {
         tehsilOrArea: area,
         practiceArea,
         incidentDate,
+        applicantName,
         narrative: enrichedNarrative,
-        attachments: localPreviewFiles.map((f) => ({
-          fileName: f.fileName,
-          mimeType: f.mimeType,
-          sizeBytes: f.sizeBytes,
-          sha256: f.sha256,
-          documentType: f.documentType,
-          uploadedAt: f.uploadedAt
-        })),
+        consentAccepted,
         language: currentLang,
         persistCase: true
       })
@@ -435,7 +398,6 @@ async function analyzeIssue() {
       incidentDate,
       narrative
     };
-    sealedEvidenceList = [];
     renderWorkspaceResults(parsed);
 
     const cityKey = district.toLowerCase();
@@ -476,14 +438,14 @@ function buildOfflineCitizenDraft() {
     applicable_laws: [],
     penalty_and_bail: {
       bail_status: practiceArea === "criminal_homicide" ? "Non-Bailable" : "Civil / Not Applicable",
-      punishment: "Depends on the exact section applied once your documents are reviewed.",
+      punishment: "Depends on the exact section applied once your situation is reviewed.",
       fine: "As decided by the local court or office.",
       details: "Offline mode active — reconnect to view detailed Pakistani law sections."
     },
     recommended_forum: `${area ? `${area}, ` : ""}${district} Local Court / Police Station / Relevant Office`,
     step_by_step_action: [
       "Download or print your Complaint PDF below.",
-      "Keep copies of your CNIC, bills, receipts, or messages ready.",
+      "Review the next actions and summary before visiting the relevant office.",
       "Call 1099 or visit the nearest office shown on the map."
     ],
     draft_application: ""
@@ -593,20 +555,6 @@ function renderWorkspaceResults(data) {
       </li>
     `).join("");
   }
-
-  const docChecklist = READINESS_CHECKLISTS[practiceArea] || READINESS_CHECKLISTS.civil;
-  const docListEl = document.getElementById("docReadinessChecklist");
-  if (docListEl) {
-    docListEl.innerHTML = docChecklist.map((docItem, idx) => `
-      <li class="step-item">
-        <input type="checkbox" id="doc-chk-${idx}" class="step-check" />
-        <label for="doc-chk-${idx}" style="cursor:pointer;">${escapeHtml(docItem)}</label>
-      </li>
-    `).join("");
-  }
-
-  renderLocalHashPreviews();
-  renderSealedEvidenceList();
 }
 
 // ============================================================================
@@ -664,7 +612,7 @@ function buildSituationComplaintText() {
     "I kindly request your prompt help in accordance with Pakistani law.",
     "",
     "Thank you.",
-    `Sincerely,\n${name}\nPhone: ${phone} | CNIC: ${cnic}`
+    `Sincerely,\n${name}\nPhone: ${phone}`
   ].filter((line) => line !== "").join("\n");
 }
 
@@ -926,162 +874,6 @@ function removeSavedCase(caseId) {
   } catch { /* ignore */ }
   loadSavedHistory();
   renderSavedCasesPanel();
-}
-
-// ============================================================================
-// Optional Document Check & SHA-256 Receipt Fingerprint
-// ============================================================================
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const raw = String(reader.result || "");
-      const idx = raw.indexOf(",");
-      resolve(idx >= 0 ? raw.slice(idx + 1) : raw);
-    };
-    reader.onerror = () => reject(new Error("Failed to read file."));
-    reader.readAsDataURL(file);
-  });
-}
-
-async function handleVaultFilesPreview(event) {
-  clearFieldError("errVaultFile");
-  const files = Array.from(event.target.files || []).slice(0, 10);
-  const preview = [];
-  const docType = document.getElementById("intakePracticeArea")?.value === "land_encroachment" ? "title_fard_or_evidence" : "supporting_evidence";
-
-  for (const file of files) {
-    if (!ALLOWED_VAULT_EXT_RE.test(file.name)) {
-      setFieldError("errVaultFile", `Please choose PDF, JPG, PNG, or WEBP files only (${file.name} skipped).`);
-      continue;
-    }
-    if (file.size === 0 || file.size > MAX_VAULT_BYTES) {
-      setFieldError("errVaultFile", `File '${file.name}' must be under 4 MB.`);
-      continue;
-    }
-    let sha256 = "unavailable";
-    try {
-      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-      sha256 = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    } catch { /* fallback */ }
-    preview.push({
-      file,
-      fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
-      sizeBytes: file.size,
-      sha256,
-      documentType: docType,
-      uploadedAt: new Date().toISOString()
-    });
-  }
-  localPreviewFiles = preview;
-  renderLocalHashPreviews();
-}
-
-function renderLocalHashPreviews() {
-  const host = document.getElementById("localHashPreviewList");
-  if (!host) return;
-  if (!localPreviewFiles.length) {
-    host.innerHTML = `<p class="muted-xs" style="margin:0;">Optional: choose a photo or PDF above to generate its check code on your device.</p>`;
-    return;
-  }
-  host.innerHTML = localPreviewFiles.map((f) => `
-    <div class="audit-row">
-      <strong>${escapeHtml(f.fileName)}</strong> (${(f.sizeBytes / 1024).toFixed(1)} KB)<br/>
-      SHA-256: <code class="mono-code">${escapeHtml(f.sha256)}</code>
-    </div>
-  `).join("");
-}
-
-async function uploadSelectedToVault() {
-  clearFieldError("errVaultFile");
-  if (!currentCase?.caseId || String(currentCase.caseId).startsWith("OFFLINE-")) {
-    setFieldError("errVaultFile", "Saving to your case requires an online Case Reference.");
-    return;
-  }
-  if (!localPreviewFiles.length) {
-    setFieldError("errVaultFile", "Choose a PDF or photo file first.");
-    return;
-  }
-
-  for (const item of localPreviewFiles) {
-    try {
-      const contentBase64 = await fileToBase64(item.file);
-      const resp = await fetch("/api/evidence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          caseId: currentCase.caseId,
-          fileName: item.fileName,
-          mimeType: item.mimeType,
-          contentBase64,
-          documentType: item.documentType
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data?.error || "Could not save fingerprint.");
-      sealedEvidenceList.unshift(data.evidence);
-    } catch (err) {
-      setFieldError("errVaultFile", err?.message || `Could not save ${item.fileName}.`);
-    }
-  }
-  localPreviewFiles = [];
-  const vaultInput = document.getElementById("vaultFileUploadInput");
-  if (vaultInput) vaultInput.value = "";
-  renderLocalHashPreviews();
-  renderSealedEvidenceList();
-}
-
-async function verifySealedEvidence(btnEl) {
-  const evidenceId = btnEl?.dataset?.evidenceId;
-  const file = document.getElementById(`verify-file-${evidenceId}`)?.files?.[0];
-  const outEl = document.getElementById(`verify-res-${evidenceId}`);
-  if (!file) {
-    if (outEl) outEl.textContent = "Choose a file first.";
-    return;
-  }
-  try {
-    const contentBase64 = await fileToBase64(file);
-    const resp = await fetch("/api/evidence/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        caseId: currentCase.caseId,
-        evidenceId,
-        fileName: file.name,
-        mimeType: file.type,
-        contentBase64
-      })
-    });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(data?.error || "Verification failed.");
-    if (outEl) {
-      outEl.innerHTML = data.verified
-        ? `<span class="emerald-badge">MATCH</span>`
-        : `<span class="crimson-badge">CHANGED</span>`;
-    }
-  } catch (err) {
-    if (outEl) outEl.textContent = err?.message || "Failed.";
-  }
-}
-
-function renderSealedEvidenceList() {
-  const host = document.getElementById("sealedEvidenceList");
-  if (!host) return;
-  host.innerHTML = sealedEvidenceList.map((e) => `
-    <div class="audit-row">
-      <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-        <strong>Saved: ${escapeHtml(e.fileName)} (v${escapeHtml(e.version)})</strong>
-        <span class="emerald-badge">${escapeHtml(e.evidenceId)}</span>
-      </div>
-      <div style="margin-top:4px;">SHA-256: <code class="mono-code">${escapeHtml(e.sha256)}</code></div>
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <input id="verify-file-${escapeHtml(e.evidenceId)}" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" style="font-size:11px;" />
-        <button type="button" class="btn btn-secondary" data-evidence-id="${escapeHtml(e.evidenceId)}" style="padding:4px 10px;font-size:11px;" onclick="verifySealedEvidence(this)">Check Integrity</button>
-        <span id="verify-res-${escapeHtml(e.evidenceId)}" style="font-size:11.5px;"></span>
-      </div>
-    </div>
-  `).join("");
 }
 
 // ============================================================================

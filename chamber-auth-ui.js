@@ -387,7 +387,17 @@ async function ensureAdvocateProfile(user, explicitPayload = null) {
   }
 
   const { error: insertErr } = await supabase.from("advocate_profiles").insert(payload);
-  if (insertErr && insertErr.code !== "23505") {
+  if (insertErr) {
+    if (insertErr.code === "23505") {
+      const retryExisting = await fetchAdvocateProfile(user.id);
+      if (retryExisting) {
+        clearPendingProfileCacheForEmail(user.email);
+        return retryExisting;
+      }
+      throw new Error(
+        `This email (${payload.email}) or bar license number (${payload.license_number}) is already linked to another advocate profile.`
+      );
+    }
     throw insertErr;
   }
 

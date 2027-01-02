@@ -41,6 +41,20 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  const hasFilePayload =
+  Boolean(body?.contentBase64) ||
+  Boolean(body?.vaultSealId) ||
+  (Array.isArray(body?.attachments) && body.attachments.length > 0) ||
+  (Array.isArray(body?.files) && body.files.length > 0) ||
+  (Array.isArray(body?.stagedFiles) && body.stagedFiles.length > 0);
+
+if (hasFilePayload) {
+  return res.status(400).json({
+    error: "File or document attachments are disabled. Submit text-only screening data.",
+    code: "FILES_NOT_ALLOWED"
+  });
+}
+  
   const narrative = String(body?.narrative || body?.issue || "").trim();
   const language = body?.language === "roman_urdu" ? "roman_urdu" : "en";
   const practiceArea = PRACTICE_AREAS.includes(body?.practiceArea) ? body.practiceArea : "civil";
@@ -127,7 +141,7 @@ ${languageInstruction}
   const userPrompt = `Jurisdiction: ${jurisdiction.tehsilOrArea ? `${jurisdiction.tehsilOrArea}, ` : ""}${jurisdiction.district}, ${jurisdiction.province}
 Practice Area: ${practiceArea}
 Incident Date: ${incidentDate}
-Attached Document Count: ${Array.isArray(body?.attachments) ? body.attachments.length : 0}
+Intake Mode: Text-only screening (no files or documents collected).
 Citizen Narrative: ${narrative}`;
 
   function parseAndNormalize(rawText) {
@@ -284,7 +298,6 @@ Citizen Narrative: ${narrative}`;
       practiceArea,
       incidentDate,
       narrative,
-      attachments: body?.attachments,
       language,
       analysis
     });

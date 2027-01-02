@@ -103,6 +103,20 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: "Invalid JSON body.", code: "INVALID_JSON" });
     }
 
+    const hasFilePayload =
+  Boolean(body?.contentBase64) ||
+  Boolean(body?.vaultSealId) ||
+  (Array.isArray(body?.attachments) && body.attachments.length > 0) ||
+  (Array.isArray(body?.files) && body.files.length > 0) ||
+  (Array.isArray(body?.stagedFiles) && body.stagedFiles.length > 0);
+
+if (hasFilePayload) {
+  return res.status(400).json({
+    error: "File or document attachments are disabled. Submit text-only screening data.",
+    code: "FILES_NOT_ALLOWED"
+  });
+}
+    
     if (body?.source === "chamber") {
       const session = requireChamberRole(req, res, ["senior_advocate", "associate_advocate", "chamber_clerk"]);
       if (!session) return;

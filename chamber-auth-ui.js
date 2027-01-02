@@ -312,3 +312,21 @@ window.togglePasswordVisibility = (inputId, btn) => {
   input.dataset.wasPassword = "1";
   if (btn) btn.textContent = showing ? "Show" : "Hide";
 };
+
+window.handleAdvocateSignIn = async (event) => {
+  event?.preventDefault?.();
+  const form = document.getElementById("signInForm");
+  if (form) form.requestSubmit();
+};
+
+window.handleAdvocateSignUp = async (event) => {
+  event?.preventDefault?.();
+  const form = document.getElementById("signUpForm");
+  if (form) form.requestSubmit();
+};
+
+window.handleForgotPassword = async (event) => {
+  event?.preventDefault?.();
+  const form = document.getElementById("forgotPasswordForm");
+  if (form) form.requestSubmit();
+};
